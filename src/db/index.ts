@@ -15,11 +15,19 @@ type DrizzleDb = ReturnType<typeof drizzle<typeof schema>>;
 
 const LOCAL_DB_DIR = path.resolve(process.cwd(), '.data');
 const LOCAL_DB_FILE = path.join(LOCAL_DB_DIR, 'store-db.json');
-const DATE_COLUMNS = new Set(['createdAt', 'updatedAt', 'remindedAt', 'purchasedAt', 'returnedAt']);
+const DATE_COLUMNS = new Set([
+  'createdAt',
+  'updatedAt',
+  'remindedAt',
+  'purchasedAt',
+  'returnedAt',
+  'expiresAt',
+]);
 
 function createInMemoryDrizzleMock(): DrizzleDb {
   const tableEntries = [
     ['users', schema.users],
+    ['authSessions', schema.authSessions],
     ['stores', schema.stores],
     ['storeSettings', schema.storeSettings],
     ['customers', schema.customers],
@@ -278,7 +286,19 @@ function createInMemoryDrizzleMock(): DrizzleDb {
     if (deletedRows.length === 0) return;
     const ids = new Set(deletedRows.map((r) => r.id));
 
-    if (table === schema.stores) {
+    if (table === schema.users) {
+      const uids = new Set(deletedRows.map((r) => r.uid));
+      store.set(
+        schema.authSessions,
+        getRows(schema.authSessions).filter((r) => !uids.has(r.uid)),
+      );
+      const removedStores = getRows(schema.stores).filter((r) => uids.has(r.ownerUid));
+      store.set(
+        schema.stores,
+        getRows(schema.stores).filter((r) => !uids.has(r.ownerUid)),
+      );
+      cascadeDelete(schema.stores, removedStores);
+    } else if (table === schema.stores) {
       for (const childTable of [
         schema.storeSettings,
         schema.customers,

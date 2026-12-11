@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
+import authRouter from './src/server/authRoutes.ts';
 import apiRouter from './src/server/routes.ts';
 import {
   corsMiddleware,
@@ -41,6 +42,7 @@ async function startServer() {
     res.json({ status: 'ok' });
   });
 
+  app.use('/api/auth', authRouter);
   app.use('/api', apiRouter);
 
   app.use('/api', (_req, res) => {

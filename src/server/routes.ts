@@ -1433,6 +1433,7 @@ router.put('/batches/:id', requireAuth, requireStore, async (req: AuthRequest, r
     const [updated] = await db
       .update(batches)
       .set({
+        medicineId: parsed.data.medicineId,
         batchNumber: parsed.data.batchNumber,
         quantity: parsed.data.quantity,
         expiryDate: parsed.data.expiryDate,
