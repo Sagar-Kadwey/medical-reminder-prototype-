@@ -1,0 +1,187 @@
+export type Language = 'en' | 'hi';
+
+export type NavSection =
+  | 'dashboard'
+  | 'customers'
+  | 'refills'
+  | 'orders'
+  | 'stock'
+  | 'returns'
+  | 'analytics'
+  | 'import'
+  | 'settings'
+  | 'legal';
+
+export interface AuthUser {
+  uid: string;
+  email: string;
+  displayName: string;
+}
+
+export interface StoreProfile {
+  id: number;
+  ownerUid: string;
+  name: string;
+  phone: string;
+  address: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoreSettings {
+  id: number;
+  storeId: number;
+  reminderLeadDays: number;
+  expiringSoonDays: number;
+  expiringDays: number;
+  whatsappRefillTemplate: string;
+  whatsappOrderReadyTemplate: string;
+  language: Language;
+  updatedAt: string;
+}
+
+export interface Customer {
+  id: number;
+  storeId: number;
+  fullName: string;
+  phone: string;
+  whatsappNumber: string;
+  reminderConsent: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+  lastPurchase?: {
+    medicineName: string;
+    purchaseDate: string;
+  } | null;
+  nextRefillDate?: string | null;
+}
+
+export type ReminderStatus = 'due' | 'reminded' | 'purchased';
+
+export interface Purchase {
+  id: number;
+  customerId: number;
+  medicineName: string;
+  quantity: number;
+  purchaseDate: string;
+  daysOfSupply: number;
+  refillDate: string;
+  reminderStatus: ReminderStatus;
+  remindedAt: string | null;
+  purchasedAt: string | null;
+  notes: string;
+  createdAt?: string;
+  customerName?: string;
+  customerPhone?: string;
+  whatsappNumber?: string;
+  reminderConsent?: boolean;
+  daysUntilRefill?: number;
+  isWithinLeadWindow?: boolean;
+  isOverdue?: boolean;
+}
+
+export type OrderStatus = 'new' | 'confirmed' | 'ready' | 'delivered' | 'cancelled';
+
+export interface OrderItem {
+  medicineName: string;
+  quantity: number;
+}
+
+export interface Order {
+  id: number;
+  customerId: number;
+  items: OrderItem[];
+  notes: string;
+  status: OrderStatus;
+  prescriptionFileId: number | null;
+  createdAt: string;
+  updatedAt?: string;
+  customerName?: string;
+  customerPhone?: string;
+  whatsappNumber?: string;
+  reminderConsent?: boolean;
+}
+
+export type BatchStatus = 'active' | 'return_to_distributor' | 'returned' | 'discarded';
+export type ExpiryCategory = 'expired' | 'expiring_soon' | 'expiring' | 'safe';
+
+export interface Batch {
+  id: number;
+  storeId: number;
+  medicineId: number;
+  batchNumber: string;
+  quantity: number;
+  expiryDate: string;
+  status: BatchStatus;
+  returnReason: string;
+  returnedAt: string | null;
+  expiryCategory?: ExpiryCategory;
+  daysUntilExpiry?: number;
+}
+
+export interface Medicine {
+  id: number;
+  storeId: number;
+  name: string;
+  barcode: string;
+  minStockQty: number;
+  unitPrice: number;
+  activeStock: number;
+  isLowStock: boolean;
+  batches: Batch[];
+}
+
+export interface ReturnBatchItem {
+  id: number;
+  medicineId: number;
+  medicineName: string;
+  batchNumber: string;
+  quantity: number;
+  expiryDate: string;
+  status: BatchStatus;
+  returnReason: string;
+  returnedAt: string | null;
+  updatedAt: string;
+  expiryCategory?: ExpiryCategory;
+  daysUntilExpiry?: number;
+}
+
+export interface DashboardData {
+  summary: {
+    totalCustomers: number;
+    refillsDue: number;
+    pendingOrders: number;
+    expiringBatches: number;
+    lowStockMedicines: number;
+  };
+  upcomingRefills: Purchase[];
+  recentOrders: Order[];
+  expiringBatches: Array<
+    Batch & {
+      medicineName: string;
+      unitPrice: number;
+      expiryCategory: ExpiryCategory;
+      daysUntilExpiry: number;
+    }
+  >;
+  lowStockAlerts: Array<{
+    id: number;
+    name: string;
+    barcode: string;
+    availableQty: number;
+    minStockQty: number;
+    deficit: number;
+    stockStatus: 'out_of_stock' | 'low_stock';
+  }>;
+  analytics: {
+    ordersPerWeek: Array<{ week: string; orders: number; delivered: number }>;
+    refillConversion: {
+      due: number;
+      reminded: number;
+      purchased: number;
+      conversionRate: number;
+    };
+    stockValueNearExpiry: Array<{ bucket: string; value: number; key: string }>;
+  };
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Medical Reminder",
+  "description": "Smart Medical Store Management System for tracking customer refills, WhatsApp reminders, prescription orders, and batch-level medicine inventory.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
