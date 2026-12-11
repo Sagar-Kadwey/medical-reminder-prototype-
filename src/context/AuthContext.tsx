@@ -29,7 +29,7 @@ interface AuthContextValue {
   signUpEmail: (email: string, password: string) => Promise<void>;
   sendResetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  refreshProfile: (showGlobalLoading?: boolean) => Promise<void>;
   setLanguageLocal: (lang: Language) => void;
 }
 
@@ -109,9 +109,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsub();
   }, [loadProfile]);
 
-  const refreshProfile = useCallback(async () => {
+  const refreshProfile = useCallback(async (showGlobalLoading = false) => {
     if (auth.currentUser) {
-      setLoading(true);
+      if (showGlobalLoading) {
+        setLoading(true);
+      }
       await loadProfile(auth.currentUser);
     }
   }, [loadProfile]);

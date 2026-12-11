@@ -114,6 +114,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const isStoreEmpty =
     data &&
     data.summary.totalCustomers === 0 &&
+    (data.summary.totalMedicines ?? 0) === 0 &&
     data.summary.pendingOrders === 0 &&
     data.summary.expiringBatches === 0 &&
     data.summary.lowStockMedicines === 0 &&

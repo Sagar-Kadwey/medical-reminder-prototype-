@@ -59,11 +59,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
     }
   }, [store, settings]);
 
+  useEffect(() => {
+    setSelectedLang(language);
+  }, [language]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError(null);
     setSuccess(null);
+    if (Number(expiringDays) <= Number(expiringSoonDays)) {
+      setError('Early expiry notice (days) must be greater than the Expiring Soon warning (days).');
+      return;
+    }
+    setSaving(true);
     try {
       await apiFetch('/api/settings', {
         method: 'PUT',

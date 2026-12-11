@@ -44,7 +44,7 @@ const AppRouter: React.FC = () => {
           <div className="flex items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
-              onClick={refreshProfile}
+              onClick={() => refreshProfile(true)}
               className="min-h-[42px] px-4 py-2 bg-orange-700 hover:bg-orange-800 text-white text-sm font-semibold rounded-xl inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />

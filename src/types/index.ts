@@ -150,6 +150,7 @@ export interface ReturnBatchItem {
 export interface DashboardData {
   summary: {
     totalCustomers: number;
+    totalMedicines?: number;
     refillsDue: number;
     pendingOrders: number;
     expiringBatches: number;

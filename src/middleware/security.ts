@@ -66,8 +66,8 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   }
 
   const scriptSrc = isProd
-    ? "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://accounts.google.com";
+    ? "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com";
 
   const csp = [
     "default-src 'self'",
@@ -75,8 +75,8 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' blob: data: https://*.googleusercontent.com https://*.gstatic.com",
-    "connect-src 'self' https://*.googleapis.com https://www.googleapis.com https://firestore.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com",
-    "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+    "connect-src 'self' https://*.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com https://www.google.com https://firestore.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://*.web.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com",
+    "frame-src 'self' https://*.firebaseapp.com https://*.web.app https://accounts.google.com https://apis.google.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

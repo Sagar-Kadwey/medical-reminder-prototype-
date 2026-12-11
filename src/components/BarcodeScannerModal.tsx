@@ -14,15 +14,27 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
   onDetected,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onDetectedRef = useRef(onDetected);
   const [error, setError] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    onCloseRef.current = onClose;
+    onDetectedRef.current = onDetected;
+  }, [onClose, onDetected]);
+
+  useEffect(() => {
+    if (!open) {
+      setManualCode('');
+      setError(null);
+      setCameraActive(false);
+      return;
+    }
 
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', handleEsc);
 
@@ -55,8 +67,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
               if (code) {
                 stopped = true;
                 controls?.stop();
-                onDetected(code);
-                onClose();
+                onDetectedRef.current(code);
+                onCloseRef.current();
               }
             }
           },
@@ -85,7 +97,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       controls?.stop();
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [open, onClose, onDetected]);
+  }, [open]);
 
   if (!open) return null;
 

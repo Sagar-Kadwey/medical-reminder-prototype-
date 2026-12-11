@@ -1,5 +1,5 @@
 import { Router, Response } from 'express';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import multer from 'multer';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
@@ -297,6 +297,35 @@ router.put('/settings', requireAuth, requireStore, sensitiveLimiter, async (req:
   }
 });
 
+router.patch('/settings/language', requireAuth, requireStore, async (req: AuthRequest, res) => {
+  try {
+    const parsedLang = z.enum(['en', 'hi']).safeParse(req.body?.language);
+    if (!parsedLang.success) {
+      return res.status(400).json({ error: 'Invalid language selection.' });
+    }
+    const storeId = req.storeId!;
+    const [updatedSettings] = await db
+      .insert(storeSettings)
+      .values({
+        storeId,
+        language: parsedLang.data,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: storeSettings.storeId,
+        set: {
+          language: parsedLang.data,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    return res.json({ settings: updatedSettings });
+  } catch (error) {
+    return handleServerError(res, error, 'Failed to update language preference.');
+  }
+});
+
 // 2. Dashboard & Analytics
 router.get('/dashboard', requireAuth, requireStore, async (req: AuthRequest, res) => {
   try {
@@ -455,6 +484,7 @@ router.get('/dashboard', requireAuth, requireStore, async (req: AuthRequest, res
     return res.json({
       summary: {
         totalCustomers: storeCustomers.length,
+        totalMedicines: storeMedicines.length,
         refillsDue: upcomingRefills.length,
         pendingOrders: pendingOrdersList.length,
         expiringBatches: expiringBatchesList.length,

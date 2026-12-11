@@ -17,6 +17,7 @@ export const ReturnsView: React.FC = () => {
   } | null>(null);
   const [reasonText, setReasonText] = useState('');
   const [updating, setUpdating] = useState(false);
+  const [quickUpdatingId, setQuickUpdatingId] = useState<number | null>(null);
 
   const loadReturns = useCallback(async () => {
     setLoading(true);
@@ -38,6 +39,15 @@ export const ReturnsView: React.FC = () => {
   useEffect(() => {
     loadReturns();
   }, [loadReturns]);
+
+  useEffect(() => {
+    if (!reasonModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !updating) setReasonModal(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [reasonModal, updating]);
 
   const handleStatusSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,6 +72,9 @@ export const ReturnsView: React.FC = () => {
   };
 
   const quickUpdateStatus = async (batch: ReturnBatchItem, status: BatchStatus) => {
+    if (quickUpdatingId === batch.id) return;
+    setQuickUpdatingId(batch.id);
+    setError(null);
     try {
       await apiFetch(`/api/batches/${batch.id}/return-status`, {
         method: 'PATCH',
@@ -73,6 +86,8 @@ export const ReturnsView: React.FC = () => {
       await loadReturns();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update return status.');
+    } finally {
+      setQuickUpdatingId(null);
     }
   };
 
@@ -93,7 +108,7 @@ export const ReturnsView: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+        <div role="alert" className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -243,18 +258,20 @@ export const ReturnsView: React.FC = () => {
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
+                                disabled={quickUpdatingId === b.id}
                                 onClick={() => quickUpdateStatus(b, 'returned')}
-                                className="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                className="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 {t.returns.markReturned}
                               </button>
                               <button
                                 type="button"
+                                disabled={quickUpdatingId === b.id}
                                 onClick={() => quickUpdateStatus(b, 'discarded')}
-                                className="px-2.5 py-1.5 text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-lg inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                className="px-2.5 py-1.5 text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 disabled:opacity-60 text-zinc-700 rounded-lg inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 {t.returns.markDiscarded}
                               </button>
                             </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { animate, AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
@@ -30,19 +30,20 @@ export const AnimatedNumber: React.FC<{ value: number; className?: string }> = (
 }) => {
   const prefersReduced = useReducedMotion();
   const [display, setDisplay] = useState(prefersReduced ? value : 0);
+  const displayRef = useRef(display);
+  displayRef.current = display;
 
   useEffect(() => {
     if (prefersReduced) {
       setDisplay(value);
       return;
     }
-    const controls = animate(display, value, {
+    const controls = animate(displayRef.current, value, {
       duration: 0.35,
       ease: EASE_OUT_EXPO,
       onUpdate: (latest) => setDisplay(Math.round(latest)),
     });
     return () => controls.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, prefersReduced]);
 
   return <span className={className}>{display}</span>;

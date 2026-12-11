@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../lib/api';
 import type { NavSection } from '../types';
 import { AnalyticsView } from './AnalyticsView';
 import { CookieNoticeBanner } from './CookieNoticeBanner';
@@ -33,7 +34,7 @@ import { SettingsView } from './SettingsView';
 import { StockView } from './StockView';
 
 export const AppShell: React.FC = () => {
-  const { firebaseUser, store, language, setLanguageLocal, signOut, t } = useAuth();
+  const { firebaseUser, store, language, setLanguageLocal, refreshProfile, signOut, t } = useAuth();
   const [activeNav, setActiveNav] = useState<NavSection>('dashboard');
   const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocKey>('privacy');
   const [quickAction, setQuickAction] = useState<
@@ -98,7 +99,16 @@ export const AppShell: React.FC = () => {
   };
 
   const toggleLanguage = () => {
-    setLanguageLocal(language === 'en' ? 'hi' : 'en');
+    const nextLang = language === 'en' ? 'hi' : 'en';
+    setLanguageLocal(nextLang);
+    void apiFetch('/api/settings/language', {
+      method: 'PATCH',
+      body: JSON.stringify({ language: nextLang }),
+    })
+      .then(() => refreshProfile(false))
+      .catch(() => {
+        // local preference already saved
+      });
   };
 
   return (
