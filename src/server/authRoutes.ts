@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '../db/index.ts';
 import { storeSettings, stores, users } from '../db/schema.ts';
+import { hasValidCookieCsrfSignal } from '../middleware/auth.ts';
 import { createRateLimiter } from '../middleware/security.ts';
 import { sanitizePlainText } from '../utils/sanitize.ts';
 import {
@@ -224,13 +225,19 @@ authRouter.post('/signin', authRateLimiter, async (req, res) => {
 
 authRouter.post('/signout', async (req, res) => {
   try {
+    const authHeader = req.headers.authorization;
+    const hasBearer = Boolean(authHeader?.startsWith('Bearer '));
     const cookieToken = extractSessionCookie(req);
+
+    if (cookieToken && !hasBearer && !hasValidCookieCsrfSignal(req)) {
+      return res.status(403).json({ error: 'Forbidden: Missing CSRF verification header' });
+    }
+
     if (cookieToken) {
       await revokeSessionToken(cookieToken);
     }
 
-    const authHeader = req.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
+    if (hasBearer && authHeader) {
       const bearerToken = authHeader.slice('Bearer '.length).trim();
       if (bearerToken.startsWith(SESSION_TOKEN_PREFIX)) {
         await revokeSessionToken(bearerToken);

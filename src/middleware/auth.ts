@@ -9,6 +9,7 @@ import {
   extractSessionCookie,
   resolveSessionToken,
 } from '../server/authService.ts';
+import { getAllowedOrigins } from './security.ts';
 
 export interface AuthenticatedUser {
   uid: string;
@@ -23,7 +24,7 @@ export interface AuthRequest extends Request {
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-function hasValidCookieCsrfSignal(req: Request): boolean {
+export function hasValidCookieCsrfSignal(req: Request): boolean {
   if (!MUTATING_METHODS.has(req.method)) return true;
 
   const requestedWith = req.headers['x-requested-with'];
@@ -32,14 +33,8 @@ function hasValidCookieCsrfSignal(req: Request): boolean {
   }
 
   const origin = req.headers.origin;
-  const host = (req.headers['x-forwarded-host'] || req.headers.host || '').toString().split(',')[0].trim();
-  if (origin && host) {
-    try {
-      const originHost = new URL(origin).host;
-      if (originHost === host) return true;
-    } catch {
-      return false;
-    }
+  if (origin && getAllowedOrigins(req).has(origin)) {
+    return true;
   }
 
   return false;

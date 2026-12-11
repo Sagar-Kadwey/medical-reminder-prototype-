@@ -21,7 +21,10 @@ export async function getOrCreateUser(uid: string, email: string, displayName = 
 
     return result[0];
   } catch (error) {
-    console.error('Failed to upsert user:', error);
+    console.error(
+      'Failed to upsert user:',
+      error instanceof Error ? error.message : 'Unknown database error',
+    );
     throw new Error('Failed to synchronize user account.', { cause: error });
   }
 }

@@ -592,19 +592,63 @@ function createInMemoryDrizzleMock(): DrizzleDb {
   return mockDb as unknown as DrizzleDb;
 }
 
+function resolveSslConfig(connectionString?: string): boolean | { rejectUnauthorized: boolean } {
+  const explicit = (process.env.DB_SSL || '').trim().toLowerCase();
+  if (explicit === 'false' || explicit === '0' || explicit === 'disable') {
+    return false;
+  }
+  if (explicit === 'true' || explicit === '1' || explicit === 'require') {
+    return { rejectUnauthorized: false };
+  }
+  if (connectionString) {
+    const lower = connectionString.toLowerCase();
+    if (lower.includes('sslmode=disable')) {
+      return false;
+    }
+    if (
+      lower.includes('sslmode=require') ||
+      lower.includes('render.com') ||
+      lower.includes('neon.tech') ||
+      lower.includes('supabase.co') ||
+      lower.includes('supabase.com')
+    ) {
+      return { rejectUnauthorized: false };
+    }
+  }
+  return false;
+}
+
 export const createPool = () => {
   if (!global._postgresPool) {
-    global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
-      user: process.env.SQL_USER,
-      password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
-      max: 10,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 15000,
-      statement_timeout: 15000,
-      query_timeout: 15000,
-    });
+    const connectionString = process.env.DATABASE_URL?.trim();
+    const ssl = resolveSslConfig(connectionString);
+
+    if (connectionString) {
+      global._postgresPool = new Pool({
+        connectionString,
+        ssl,
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+        statement_timeout: 15000,
+        query_timeout: 15000,
+      });
+    } else {
+      const parsedPort = Number(process.env.SQL_PORT);
+      global._postgresPool = new Pool({
+        host: process.env.SQL_HOST,
+        port: Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 5432,
+        user: process.env.SQL_USER,
+        password: process.env.SQL_PASSWORD,
+        database: process.env.SQL_DB_NAME,
+        ssl,
+        max: 10,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 15000,
+        statement_timeout: 15000,
+        query_timeout: 15000,
+      });
+    }
 
     global._postgresPool.on('error', (err) => {
       console.error('SQL pool client error:', err instanceof Error ? err.message : 'Unknown DB error');
@@ -613,18 +657,44 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
+export async function closePool(): Promise<void> {
+  if (global._postgresPool) {
+    try {
+      await global._postgresPool.end();
+    } catch (err) {
+      console.error('Failed to close SQL pool:', err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      global._postgresPool = undefined;
+    }
+  }
+}
+
+const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
+const hasSqlHostConfig = Boolean(process.env.SQL_HOST && process.env.SQL_DB_NAME && process.env.SQL_USER);
+
 let db: DrizzleDb;
-if (process.env.SQL_HOST && process.env.SQL_DB_NAME && process.env.SQL_USER) {
+let dbMode: 'postgres' | 'local' = 'local';
+
+if (hasDatabaseUrl || hasSqlHostConfig) {
   try {
     const pool = createPool();
     db = drizzle(pool, { schema });
+    dbMode = 'postgres';
   } catch {
     console.warn('[Storage] Database connection unavailable — using local persistent storage (.data/store-db.json)');
     db = createInMemoryDrizzleMock();
+    dbMode = 'local';
   }
 } else {
-  console.warn('[Storage] SQL_HOST not configured — using local persistent storage (.data/store-db.json)');
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(
+      '[Storage] Neither DATABASE_URL nor SQL_HOST is configured in production — falling back to local file storage (.data/store-db.json). Configure PostgreSQL on Render for durable persistence across deploys.',
+    );
+  } else {
+    console.warn('[Storage] DATABASE_URL / SQL_HOST not configured — using local persistent storage (.data/store-db.json)');
+  }
   db = createInMemoryDrizzleMock();
+  dbMode = 'local';
 }
 
-export { db };
+export { db, dbMode };

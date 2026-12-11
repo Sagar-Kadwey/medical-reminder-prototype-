@@ -94,7 +94,7 @@ const DEFAULT_APP_ORIGINS = [
 
 const TRUSTED_CLOUD_RUN_HOST_RE = /^ais-(?:dev|pre)-[a-z0-9-]+-\d+\.[a-z0-9-]+\.run\.app$/i;
 
-function getAllowedOrigins(req: Request): Set<string> {
+export function getAllowedOrigins(req: Request): Set<string> {
   const allowed = new Set<string>(DEFAULT_APP_ORIGINS);
   const isProd = process.env.NODE_ENV === 'production';
 
@@ -111,11 +111,13 @@ function getAllowedOrigins(req: Request): Set<string> {
     }
   }
 
-  if (process.env.APP_URL) {
-    try {
-      allowed.add(new URL(process.env.APP_URL).origin);
-    } catch {
-      // ignore invalid APP_URL
+  for (const singleOrigin of [process.env.APP_URL, process.env.RENDER_EXTERNAL_URL]) {
+    if (singleOrigin) {
+      try {
+        allowed.add(new URL(singleOrigin).origin);
+      } catch {
+        // ignore invalid origin URL
+      }
     }
   }
 
