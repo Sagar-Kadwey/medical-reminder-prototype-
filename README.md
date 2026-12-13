@@ -100,15 +100,17 @@ If you wish to run the schema on an independent Supabase project:
 2. Open **SQL Editor** in your Supabase dashboard, paste the contents of `migrations/001_supabase_schema.sql`, and click **Run**. This creates all 7 core tables, indexes, automatic `refill_date` calculation, Row Level Security (RLS) policies, and the private `prescriptions` storage bucket.
 3. Copy your Project URL and `anon` key from **Project Settings -> API** into `.env`. Never expose `SUPABASE_SERVICE_ROLE_KEY` in client code.
 
-### 4. Deploying to Vercel / Cloud Hosting
+### 4. Deploying to Render / Vercel / Cloud Hosting
 1. Push your code to a GitHub repository.
-2. Import the repository in [vercel.com](https://vercel.com) (or deploy via Google Cloud Run).
-3. Add all environment variables from `.env.example` in the hosting dashboard's **Environment Variables** settings.
+2. Import the repository in [render.com](https://render.com), [vercel.com](https://vercel.com), or Google Cloud Run.
+3. Add all environment variables from `.env.example` (such as `APP_URL=https://your-app.onrender.com`) in the hosting dashboard's **Environment Variables** settings.
 4. Set the build command to `npm run build` and start command to `npm start`.
+5. **Authorize your domain in Firebase Authentication**: Open [Firebase Console](https://console.firebase.google.com/), select your project (`gen-lang-client-0600259189`), go to **Authentication -> Settings -> Authorized domains**, click **Add domain**, and add your live hostname (for example `medical-reminder-j6eO.onrender.com`) so Google Sign-In works on your hosted URL.
 
 ---
 
 ## Known Limitations
+- **Authorized Domains**: Custom deployments (such as `*.onrender.com` or custom domains) must be added once under **Firebase Console -> Authentication -> Settings -> Authorized domains** for Google Sign-In popups to be permitted by Firebase.
 - **Email/Password Sign-In**: Google Sign-In works immediately out of the box. To enable Email/Password registration and Forgot Password flows, enable the **Email/Password** sign-in provider inside your Firebase Console under **Authentication -> Sign-in method**.
 - **WhatsApp Delivery**: Uses official `wa.me` click-to-chat links so the pharmacy owner reviews and clicks **Send** in WhatsApp (no paid WhatsApp Business API webhook is required).
 - **Barcode Lookup**: Camera scanning reads the barcode string directly into the medicine search or barcode field; it does not connect to an external paid drug database.

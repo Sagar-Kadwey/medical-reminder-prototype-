@@ -67,8 +67,8 @@ export function securityHeadersMiddleware(req: Request, res: Response, next: Nex
   }
 
   const scriptSrc = isProd
-    ? "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com";
+    ? "script-src 'self' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com https://*.firebaseapp.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://www.gstatic.com https://accounts.google.com https://www.google.com https://*.firebaseapp.com";
 
   const csp = [
     "default-src 'self'",

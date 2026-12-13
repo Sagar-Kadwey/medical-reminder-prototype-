@@ -2,7 +2,10 @@
 import React, { useState } from 'react';
 import {
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Globe,
   Lock,
   LogOut,
@@ -15,6 +18,7 @@ import {
 } from 'lucide-react';
 import { LEGAL_CONFIG, LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
+import { firebaseProjectId } from '../lib/firebase';
 import { createStoreProfile } from '../lib/firestoreStore';
 import type { Language } from '../types';
 import { CookieNoticeBanner } from './CookieNoticeBanner';
@@ -58,6 +62,8 @@ export const AuthView: React.FC = () => {
     signUpEmail,
     sendPasswordReset,
     authError,
+    unauthorizedDomain,
+    emailProviderDisabled,
     clearAuthError,
     language,
     setLanguageLocal,
@@ -74,7 +80,19 @@ export const AuthView: React.FC = () => {
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSuccess, setResetSuccess] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKey | null>(null);
+
+  const handleCopyDomain = async () => {
+    if (!unauthorizedDomain) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomain);
+      setCopiedDomain(true);
+      setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // clipboard unavailable
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setLocalError(null);
@@ -292,9 +310,66 @@ export const AuthView: React.FC = () => {
           {(authError || localError) && (
             <div
               role="alert"
-              className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800"
+              className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-2.5"
             >
               <p className="leading-relaxed">{localError || authError}</p>
+              {unauthorizedDomain && !localError && (
+                <div className="pt-2 border-t border-red-200/80 space-y-2 text-red-900">
+                  <p className="font-semibold">
+                    How to authorize this domain in Firebase ({firebaseProjectId}):
+                  </p>
+                  <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                    <li>
+                      Open Firebase Console &rarr; Authentication &rarr; Settings &rarr; Authorized
+                      domains.
+                    </li>
+                    <li>
+                      Click <strong>Add domain</strong> and paste{' '}
+                      <code className="font-mono bg-red-100 px-1 py-0.5 rounded">
+                        {unauthorizedDomain}
+                      </code>
+                      .
+                    </li>
+                    <li>Save, reload this page, and click Continue with Google again.</li>
+                  </ol>
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyDomain}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-red-300 text-[11px] font-semibold text-red-900 hover:bg-red-100/60 cursor-pointer"
+                    >
+                      {copiedDomain ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>{copiedDomain ? 'Copied' : 'Copy domain'}</span>
+                    </button>
+                    <a
+                      href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/settings`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-800 hover:bg-red-900 text-white text-[11px] font-semibold"
+                    >
+                      <span>Open Authorized Domains</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+              )}
+              {emailProviderDisabled && !localError && (
+                <div className="pt-2 border-t border-red-200/80">
+                  <a
+                    href={`https://console.firebase.google.com/project/${firebaseProjectId}/authentication/providers`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-800 hover:bg-red-900 text-white text-[11px] font-semibold"
+                  >
+                    <span>Enable Email/Password in Firebase Console</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
