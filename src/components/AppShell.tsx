@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import type { LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import { updateLanguageSetting } from '../lib/firestoreStore';
 import type { NavSection } from '../types';
 import { AnalyticsView } from './AnalyticsView';
 import { CookieNoticeBanner } from './CookieNoticeBanner';
@@ -101,10 +101,8 @@ export const AppShell: React.FC = () => {
   const toggleLanguage = () => {
     const nextLang = language === 'en' ? 'hi' : 'en';
     setLanguageLocal(nextLang);
-    void apiFetch('/api/settings/language', {
-      method: 'PATCH',
-      body: JSON.stringify({ language: nextLang }),
-    })
+    if (!firebaseUser) return;
+    void updateLanguageSetting(firebaseUser.uid, nextLang)
       .then(() => refreshProfile(false))
       .catch(() => {
         // local preference already saved

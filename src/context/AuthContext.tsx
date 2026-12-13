@@ -1,21 +1,18 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   User,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth, googleAuthProvider } from '../lib/firebase';
-import { apiFetch, setSessionToken } from '../lib/api';
+import { auth, firebaseProjectId, googleAuthProvider } from '../lib/firebase';
+import { getStoreContext } from '../lib/firestoreStore';
 import { getTranslations, TranslationDict } from '../i18n/translations';
-import type { Language, StoreProfile, StoreSettings } from '../types';
-
-export interface AuthUser {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  provider: 'password' | 'google';
-}
+import type { AuthUser, Language, StoreProfile, StoreSettings } from '../types';
 
 interface AuthContextValue {
   firebaseUser: AuthUser | null;
@@ -27,27 +24,17 @@ interface AuthContextValue {
   authError: string | null;
   profileError: string | null;
   unauthorizedDomain: string | null;
+  emailProviderDisabled: boolean;
   clearAuthError: () => void;
   signInGoogle: () => Promise<void>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  reloadVerification: () => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshProfile: (showGlobalLoading?: boolean) => Promise<void>;
   setLanguageLocal: (lang: Language) => void;
-}
-
-interface SessionResponse {
-  authenticated: boolean;
-  user: AuthUser | null;
-  store: StoreProfile | null;
-  settings: StoreSettings | null;
-}
-
-interface AuthMutationResponse {
-  user: AuthUser;
-  token: string;
-  store: StoreProfile | null;
-  settings: StoreSettings | null;
 }
 
 const LANGUAGE_STORAGE_KEY = 'mr_language_pref';
@@ -64,6 +51,30 @@ function readStoredLanguage(): Language {
   return 'en';
 }
 
+function toAuthUser(fbUser: User): AuthUser {
+  const isGoogle = fbUser.providerData.some((p) => p.providerId === 'google.com');
+  return {
+    uid: fbUser.uid,
+    email: fbUser.email,
+    displayName: fbUser.displayName,
+    emailVerified: isGoogle || fbUser.emailVerified,
+    provider: isGoogle ? 'google' : 'password',
+  };
+}
+
+function formatReadableProfileError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : 'Failed to load store profile from database.';
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed?.error) {
+      return parsed.error;
+    }
+  } catch {
+    // plain message
+  }
+  return raw;
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -75,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authError, setAuthError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
-  const passwordSessionActiveRef = useRef(false);
+  const [emailProviderDisabled, setEmailProviderDisabled] = useState(false);
 
   const setLanguageLocal = useCallback((lang: Language) => {
     setLanguage(lang);
@@ -93,6 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfileError(null);
       setAuthError(null);
       setUnauthorizedDomain(null);
+      setEmailProviderDisabled(false);
       if (nextSettings?.language === 'hi' || nextSettings?.language === 'en') {
         setLanguageLocal(nextSettings.language);
       }
@@ -100,94 +112,89 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [setLanguageLocal],
   );
 
-  const loadProfileFromApi = useCallback(async () => {
-    setProfileError(null);
-    try {
-      const data = await apiFetch<{
-        store: StoreProfile | null;
-        settings: StoreSettings | null;
-      }>('/api/me');
-      applyStoreSettings(data.store, data.settings);
-    } catch (err) {
-      console.error('Failed to load profile:', err);
-      const message = err instanceof Error ? err.message : 'Failed to verify session with server.';
-      setProfileError(message);
-      setAuthError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [applyStoreSettings]);
+  const loadStoreForUid = useCallback(
+    async (uid: string) => {
+      setProfileError(null);
+      try {
+        const ctx = await getStoreContext(uid);
+        applyStoreSettings(ctx.store, ctx.settings);
+      } catch (err) {
+        console.error('Failed to load store profile:', err);
+        setProfileError(formatReadableProfileError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyStoreSettings],
+  );
 
   useEffect(() => {
     let active = true;
 
-    const checkServerSession = async () => {
-      try {
-        const res = await fetch('/api/auth/session', {
-          credentials: 'include',
-          headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        });
-        if (res.ok && active) {
-          const data = (await res.json()) as SessionResponse;
-          if (data.authenticated && data.user) {
-            passwordSessionActiveRef.current = true;
-            setFirebaseUser(data.user);
-            applyStoreSettings(data.store, data.settings);
-            setLoading(false);
-            return;
-          }
-        }
-      } catch (err) {
-        console.error('Initial session check failed:', err);
-      }
+    const unsub = onAuthStateChanged(auth, (fbUser: User | null) => {
+      if (!active) return;
 
-      if (active && !passwordSessionActiveRef.current) {
+      if (!fbUser) {
         setFirebaseUser(null);
         setStore(null);
         setSettings(null);
         setProfileError(null);
         setLoading(false);
+        return;
       }
-    };
 
-    void checkServerSession();
+      const mapped = toAuthUser(fbUser);
+      setFirebaseUser(mapped);
 
-    const unsub = onAuthStateChanged(auth, (fbUser: User | null) => {
-      if (!active || passwordSessionActiveRef.current) return;
-      if (fbUser) {
-        setSessionToken(null);
-        setFirebaseUser({
-          uid: fbUser.uid,
-          email: fbUser.email,
-          displayName: fbUser.displayName,
-          provider: 'google',
-        });
-        setLoading(true);
-        void loadProfileFromApi();
+      if (!mapped.emailVerified) {
+        setStore(null);
+        setSettings(null);
+        setProfileError(null);
+        setLoading(false);
+        return;
       }
+
+      setLoading(true);
+      void loadStoreForUid(fbUser.uid);
     });
 
     return () => {
       active = false;
       unsub();
     };
-  }, [applyStoreSettings, loadProfileFromApi]);
+  }, [loadStoreForUid]);
 
   const refreshProfile = useCallback(
     async (showGlobalLoading = false) => {
+      const current = auth.currentUser;
+      if (!current) {
+        setStore(null);
+        setSettings(null);
+        setLoading(false);
+        return;
+      }
+      const mapped = toAuthUser(current);
+      if (!mapped.emailVerified) {
+        setLoading(false);
+        return;
+      }
       if (showGlobalLoading) {
         setLoading(true);
       }
-      await loadProfileFromApi();
+      await loadStoreForUid(current.uid);
     },
-    [loadProfileFromApi],
+    [loadStoreForUid],
   );
 
-  const mapAuthError = (err: unknown, fallback: string): string => {
+  const mapAuthError = (err: unknown, context: 'google' | 'email', fallback: string): string => {
     const code =
       err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : '';
     if (code === 'auth/unauthorized-domain' && typeof window !== 'undefined') {
       setUnauthorizedDomain(window.location.hostname);
+    }
+    if (code === 'auth/operation-not-allowed' && context === 'email') {
+      setEmailProviderDisabled(true);
+      return `Email & Password sign-in is not yet enabled in Firebase Console for project "${firebaseProjectId}". Enable it under Authentication -> Sign-in method, or use Continue with Google below.`;
     }
     switch (code) {
       case 'auth/popup-closed-by-user':
@@ -197,13 +204,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       case 'auth/popup-blocked':
         return 'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';
       case 'auth/unauthorized-domain':
-        return 'Google sign-in is not yet authorized on this preview domain. Use Email & Password above for instant access, or add this domain in Firebase Console.';
+        return `This domain (${typeof window !== 'undefined' ? window.location.hostname : 'preview'}) is not yet listed under Authorized Domains in Firebase Authentication.`;
       case 'auth/network-request-failed':
         return 'Network error during sign-in. Please check your internet connection and try again.';
       case 'auth/user-disabled':
         return 'This account has been disabled. Contact support for assistance.';
+      case 'auth/invalid-email':
+        return 'Please enter a valid email address.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Invalid email or password. Please check your credentials and try again.';
+      case 'auth/email-already-in-use':
+        return 'An account with this email already exists. Switch to Sign in or use Continue with Google.';
+      case 'auth/weak-password':
+        return 'Password is too weak. Please choose a stronger password (at least 8 characters with letters and numbers).';
+      case 'auth/too-many-requests':
+        return 'Too many attempts. Please wait a few minutes and try again.';
       case 'auth/operation-not-allowed':
-        return 'Google sign-in is not enabled on this Firebase project. Use Email & Password above instead.';
+        return 'Google sign-in is not enabled on this Firebase project.';
       default:
         return code ? `${fallback} (${code})` : fallback;
     }
@@ -212,109 +231,96 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearAuthError = useCallback(() => {
     setAuthError(null);
     setUnauthorizedDomain(null);
+    setEmailProviderDisabled(false);
   }, []);
 
   const signInGoogle = async () => {
-    setAuthError(null);
-    setUnauthorizedDomain(null);
+    clearAuthError();
     try {
       await signInWithPopup(auth, googleAuthProvider);
     } catch (err: unknown) {
       console.error('Google sign-in error:', err);
-      setAuthError(mapAuthError(err, 'Google sign-in failed. Please try again.'));
+      setAuthError(mapAuthError(err, 'google', 'Google sign-in failed. Please try again.'));
       throw err;
     }
   };
 
   const signInEmail = async (email: string, password: string) => {
-    setAuthError(null);
-    setUnauthorizedDomain(null);
+    clearAuthError();
     try {
-      const res = await fetch('/api/auth/signin', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const payload = (await res.json().catch(() => ({}))) as Partial<AuthMutationResponse> & {
-        error?: string;
-      };
-      if (!res.ok || !payload.user || !payload.token) {
-        throw new Error(payload.error || 'Invalid email or password.');
-      }
-
-      passwordSessionActiveRef.current = true;
-      setSessionToken(payload.token);
-      setFirebaseUser(payload.user);
-      applyStoreSettings(payload.store ?? null, payload.settings ?? null);
-      setLoading(false);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Sign-in failed. Please try again.';
-      setAuthError(msg);
+      console.error('Email sign-in error:', err);
+      setAuthError(mapAuthError(err, 'email', 'Sign-in failed. Please try again.'));
       throw err;
     }
   };
 
   const signUpEmail = async (email: string, password: string) => {
-    setAuthError(null);
-    setUnauthorizedDomain(null);
+    clearAuthError();
     try {
-      const res = await fetch('/api/auth/signup', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const payload = (await res.json().catch(() => ({}))) as Partial<AuthMutationResponse> & {
-        error?: string;
-      };
-      if (!res.ok || !payload.user || !payload.token) {
-        throw new Error(payload.error || 'Account creation failed. Please try again.');
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      try {
+        await sendEmailVerification(cred.user);
+      } catch (verifyErr) {
+        console.warn('Could not send initial verification email:', verifyErr);
       }
-
-      passwordSessionActiveRef.current = true;
-      setSessionToken(payload.token);
-      setFirebaseUser(payload.user);
-      applyStoreSettings(payload.store ?? null, payload.settings ?? null);
-      setLoading(false);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Account creation failed. Please try again.';
-      setAuthError(msg);
+      console.error('Account creation error:', err);
+      setAuthError(mapAuthError(err, 'email', 'Account creation failed. Please try again.'));
       throw err;
     }
   };
 
-  const signOut = async () => {
-    passwordSessionActiveRef.current = false;
+  const sendPasswordReset = async (email: string) => {
+    clearAuthError();
     try {
-      await fetch('/api/auth/signout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-      });
-    } catch {
-      // ignore signout network errors
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err: unknown) {
+      console.error('Password reset error:', err);
+      setAuthError(mapAuthError(err, 'email', 'Failed to send password reset email.'));
+      throw err;
     }
-    setSessionToken(null);
+  };
+
+  const resendVerificationEmail = async () => {
+    clearAuthError();
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+    } catch (err: unknown) {
+      setAuthError(mapAuthError(err, 'email', 'Could not resend verification email.'));
+      throw err;
+    }
+  };
+
+  const reloadVerification = async (): Promise<boolean> => {
+    clearAuthError();
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    await current.getIdToken(true);
+    const updated = toAuthUser(current);
+    setFirebaseUser(updated);
+    if (updated.emailVerified) {
+      setLoading(true);
+      await loadStoreForUid(current.uid);
+      return true;
+    }
+    return false;
+  };
+
+  const signOut = async () => {
     try {
       await firebaseSignOut(auth);
     } catch {
-      // ignore if Firebase was not signed in
+      // ignore if already signed out
     }
     setFirebaseUser(null);
     setStore(null);
     setSettings(null);
-    setAuthError(null);
+    clearAuthError();
     setProfileError(null);
-    setUnauthorizedDomain(null);
   };
 
   const t = getTranslations(language);
@@ -331,10 +337,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         authError,
         profileError,
         unauthorizedDomain,
+        emailProviderDisabled,
         clearAuthError,
         signInGoogle,
         signInEmail,
         signUpEmail,
+        sendPasswordReset,
+        resendVerificationEmail,
+        reloadVerification,
         signOut,
         refreshProfile,
         setLanguageLocal,

@@ -14,12 +14,14 @@ export type NavSection =
 
 export interface AuthUser {
   uid: string;
-  email: string;
-  displayName: string;
+  email: string | null;
+  displayName: string | null;
+  emailVerified: boolean;
+  provider: 'password' | 'google';
 }
 
 export interface StoreProfile {
-  id: number;
+  id: string;
   ownerUid: string;
   name: string;
   phone: string;
@@ -29,8 +31,8 @@ export interface StoreProfile {
 }
 
 export interface StoreSettings {
-  id: number;
-  storeId: number;
+  id: string;
+  storeId: string;
   reminderLeadDays: number;
   expiringSoonDays: number;
   expiringDays: number;
@@ -41,8 +43,8 @@ export interface StoreSettings {
 }
 
 export interface Customer {
-  id: number;
-  storeId: number;
+  id: string;
+  storeId: string;
   fullName: string;
   phone: string;
   whatsappNumber: string;
@@ -60,8 +62,9 @@ export interface Customer {
 export type ReminderStatus = 'due' | 'reminded' | 'purchased';
 
 export interface Purchase {
-  id: number;
-  customerId: number;
+  id: string;
+  storeId?: string;
+  customerId: string;
   medicineName: string;
   quantity: number;
   purchaseDate: string;
@@ -72,6 +75,7 @@ export interface Purchase {
   purchasedAt: string | null;
   notes: string;
   createdAt?: string;
+  updatedAt?: string;
   customerName?: string;
   customerPhone?: string;
   whatsappNumber?: string;
@@ -89,12 +93,13 @@ export interface OrderItem {
 }
 
 export interface Order {
-  id: number;
-  customerId: number;
+  id: string;
+  storeId?: string;
+  customerId: string;
   items: OrderItem[];
   notes: string;
   status: OrderStatus;
-  prescriptionFileId: number | null;
+  prescriptionFileId: string | null;
   createdAt: string;
   updatedAt?: string;
   customerName?: string;
@@ -107,22 +112,24 @@ export type BatchStatus = 'active' | 'return_to_distributor' | 'returned' | 'dis
 export type ExpiryCategory = 'expired' | 'expiring_soon' | 'expiring' | 'safe';
 
 export interface Batch {
-  id: number;
-  storeId: number;
-  medicineId: number;
+  id: string;
+  storeId: string;
+  medicineId: string;
   batchNumber: string;
   quantity: number;
   expiryDate: string;
   status: BatchStatus;
   returnReason: string;
   returnedAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
   expiryCategory?: ExpiryCategory;
   daysUntilExpiry?: number;
 }
 
 export interface Medicine {
-  id: number;
-  storeId: number;
+  id: string;
+  storeId: string;
   name: string;
   barcode: string;
   minStockQty: number;
@@ -130,11 +137,13 @@ export interface Medicine {
   activeStock: number;
   isLowStock: boolean;
   batches: Batch[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ReturnBatchItem {
-  id: number;
-  medicineId: number;
+  id: string;
+  medicineId: string;
   medicineName: string;
   batchNumber: string;
   quantity: number;
@@ -167,7 +176,7 @@ export interface DashboardData {
     }
   >;
   lowStockAlerts: Array<{
-    id: number;
+    id: string;
     name: string;
     barcode: string;
     availableQty: number;

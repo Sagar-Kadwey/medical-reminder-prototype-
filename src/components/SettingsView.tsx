@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import type { LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import {
+  deleteEntireStore,
+  exportStoreJson,
+  seedDemoStoreData,
+  updateStoreAndSettings,
+} from '../lib/firestoreStore';
 import type { Language } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -19,7 +24,7 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
-  const { store, settings, language, setLanguageLocal, refreshProfile, t } = useAuth();
+  const { firebaseUser, store, settings, language, setLanguageLocal, refreshProfile, t } = useAuth();
 
   const [name, setName] = useState(store?.name || '');
   const [phone, setPhone] = useState(store?.phone || '');
@@ -65,6 +70,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firebaseUser) return;
     setError(null);
     setSuccess(null);
     if (Number(expiringDays) <= Number(expiringSoonDays)) {
@@ -73,19 +79,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
     }
     setSaving(true);
     try {
-      await apiFetch('/api/settings', {
-        method: 'PUT',
-        body: JSON.stringify({
-          name,
-          phone,
-          address,
-          reminderLeadDays: Number(reminderLeadDays),
-          expiringSoonDays: Number(expiringSoonDays),
-          expiringDays: Number(expiringDays),
-          whatsappRefillTemplate,
-          whatsappOrderReadyTemplate,
-          language: selectedLang,
-        }),
+      await updateStoreAndSettings(firebaseUser.uid, {
+        name,
+        phone,
+        address,
+        reminderLeadDays: Number(reminderLeadDays),
+        expiringSoonDays: Number(expiringSoonDays),
+        expiringDays: Number(expiringDays),
+        whatsappRefillTemplate,
+        whatsappOrderReadyTemplate,
+        language: selectedLang,
       });
       setLanguageLocal(selectedLang);
       await refreshProfile();
@@ -98,11 +101,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
   };
 
   const handleLoadSample = async () => {
+    if (!firebaseUser) return;
     setSeeding(true);
     setError(null);
     setSuccess(null);
     try {
-      await apiFetch('/api/seed-demo', { method: 'POST' });
+      await seedDemoStoreData(firebaseUser.uid);
       setSuccess(t.common.sampleLoaded);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load sample data.');
@@ -112,10 +116,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
   };
 
   const handleExportStore = async () => {
+    if (!firebaseUser) return;
     setExporting(true);
     setError(null);
     try {
-      const data = await apiFetch<Record<string, unknown>>('/api/store/export');
+      const data = await exportStoreJson(firebaseUser.uid);
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -132,10 +137,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
   };
 
   const handleDeleteStore = async () => {
+    if (!firebaseUser) return;
     setDeletingStore(true);
     setError(null);
     try {
-      await apiFetch('/api/store', { method: 'DELETE' });
+      await deleteEntireStore(firebaseUser.uid);
       setDeleteOpen(false);
       await refreshProfile();
     } catch (err: unknown) {

@@ -1,0 +1,559 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(storeId) {
+      return isVerifiedUser() && request.auth.uid == storeId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPhone(val) {
+      return val is string && val.size() >= 6 && val.size() <= 30 && val.matches('^[+\\d\\s()-]{6,25}$');
+    }
+
+    function isValidDateISO(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function storeExists(storeId) {
+      return exists(/databases/$(database)/documents/stores/$(storeId))
+        || existsAfter(/databases/$(database)/documents/stores/$(storeId));
+    }
+
+    function customerExists(storeId, customerId) {
+      return exists(/databases/$(database)/documents/stores/$(storeId)/customers/$(customerId))
+        || existsAfter(/databases/$(database)/documents/stores/$(storeId)/customers/$(customerId));
+    }
+
+    function medicineExists(storeId, medicineId) {
+      return exists(/databases/$(database)/documents/stores/$(storeId)/medicines/$(medicineId))
+        || existsAfter(/databases/$(database)/documents/stores/$(storeId)/medicines/$(medicineId));
+    }
+
+    function prescriptionExists(storeId, prescriptionId) {
+      return exists(/databases/$(database)/documents/stores/$(storeId)/prescriptions/$(prescriptionId))
+        || existsAfter(/databases/$(database)/documents/stores/$(storeId)/prescriptions/$(prescriptionId));
+    }
+
+    // Validation Blueprints
+    function isValidStore(data, storeId) {
+      return data.keys().hasAll(['ownerUid', 'name', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && data.ownerUid == storeId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && isValidPhone(data.phone)
+        && data.address is string && data.address.size() >= 3 && data.address.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data, storeId) {
+      return data.keys().hasAll([
+          'storeId',
+          'reminderLeadDays',
+          'expiringSoonDays',
+          'expiringDays',
+          'whatsappRefillTemplate',
+          'whatsappOrderReadyTemplate',
+          'language',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId',
+          'reminderLeadDays',
+          'expiringSoonDays',
+          'expiringDays',
+          'whatsappRefillTemplate',
+          'whatsappOrderReadyTemplate',
+          'language',
+          'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && data.reminderLeadDays is int && data.reminderLeadDays >= 1 && data.reminderLeadDays <= 30
+        && data.expiringSoonDays is int && data.expiringSoonDays >= 7 && data.expiringSoonDays <= 90
+        && data.expiringDays is int && data.expiringDays >= 15 && data.expiringDays <= 180
+        && data.expiringDays > data.expiringSoonDays
+        && data.whatsappRefillTemplate is string
+        && data.whatsappRefillTemplate.size() >= 10
+        && data.whatsappRefillTemplate.size() <= 1000
+        && data.whatsappOrderReadyTemplate is string
+        && data.whatsappOrderReadyTemplate.size() >= 10
+        && data.whatsappOrderReadyTemplate.size() <= 1000
+        && data.language is string && data.language in ['en', 'hi']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, storeId) {
+      return data.keys().hasAll([
+          'storeId',
+          'fullName',
+          'phone',
+          'whatsappNumber',
+          'reminderConsent',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId',
+          'fullName',
+          'phone',
+          'whatsappNumber',
+          'reminderConsent',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && isValidPhone(data.phone)
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 30
+        && (data.whatsappNumber.size() == 0 || isValidPhone(data.whatsappNumber))
+        && data.reminderConsent is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data, storeId) {
+      return data.keys().hasAll([
+          'storeId',
+          'customerId',
+          'medicineName',
+          'quantity',
+          'purchaseDate',
+          'daysOfSupply',
+          'refillDate',
+          'reminderStatus',
+          'remindedAt',
+          'purchasedAt',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId',
+          'customerId',
+          'medicineName',
+          'quantity',
+          'purchaseDate',
+          'daysOfSupply',
+          'refillDate',
+          'reminderStatus',
+          'remindedAt',
+          'purchasedAt',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && isValidId(data.customerId)
+        && data.medicineName is string && data.medicineName.size() >= 2 && data.medicineName.size() <= 160
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 10000
+        && isValidDateISO(data.purchaseDate)
+        && data.daysOfSupply is int && data.daysOfSupply >= 1 && data.daysOfSupply <= 365
+        && isValidDateISO(data.refillDate)
+        && data.reminderStatus is string && data.reminderStatus in ['due', 'reminded', 'purchased']
+        && (data.remindedAt == null || data.remindedAt is timestamp)
+        && (data.purchasedAt == null || data.purchasedAt is timestamp)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMedicine(data, storeId) {
+      return data.keys().hasAll(['storeId', 'name', 'barcode', 'minStockQty', 'unitPrice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'name', 'barcode', 'minStockQty', 'unitPrice', 'createdAt', 'updatedAt'])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.barcode is string && data.barcode.size() <= 80
+        && data.minStockQty is int && data.minStockQty >= 0 && data.minStockQty <= 100000
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBatch(data, storeId) {
+      return data.keys().hasAll([
+          'storeId',
+          'medicineId',
+          'batchNumber',
+          'quantity',
+          'expiryDate',
+          'status',
+          'returnReason',
+          'returnedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId',
+          'medicineId',
+          'batchNumber',
+          'quantity',
+          'expiryDate',
+          'status',
+          'returnReason',
+          'returnedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && isValidId(data.medicineId)
+        && data.batchNumber is string && data.batchNumber.size() >= 1 && data.batchNumber.size() <= 80
+        && data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000
+        && isValidDateISO(data.expiryDate)
+        && data.status is string && data.status in ['active', 'return_to_distributor', 'returned', 'discarded']
+        && data.returnReason is string && data.returnReason.size() <= 400
+        && (data.returnedAt == null || data.returnedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['medicineName', 'quantity'])
+        && item.keys().hasOnly(['medicineName', 'quantity'])
+        && item.medicineName is string && item.medicineName.size() >= 1 && item.medicineName.size() <= 160
+        && item.quantity is int && item.quantity >= 1 && item.quantity <= 10000;
+    }
+
+    function isValidOrder(data, storeId) {
+      return data.keys().hasAll([
+          'storeId',
+          'customerId',
+          'items',
+          'notes',
+          'status',
+          'prescriptionFileId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId',
+          'customerId',
+          'items',
+          'notes',
+          'status',
+          'prescriptionFileId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && isValidId(data.customerId)
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 50
+        && isValidOrderItem(data.items[0])
+        && data.notes is string && data.notes.size() <= 500
+        && data.status is string && data.status in ['new', 'confirmed', 'ready', 'delivered', 'cancelled']
+        && (data.prescriptionFileId == null || isValidId(data.prescriptionFileId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrescriptionFile(data, storeId) {
+      return data.keys().hasAll(['storeId', 'fileName', 'mimeType', 'sizeBytes', 'dataBase64', 'createdAt'])
+        && data.keys().hasOnly(['storeId', 'fileName', 'mimeType', 'sizeBytes', 'dataBase64', 'createdAt'])
+        && isValidId(data.storeId)
+        && data.storeId == storeId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 750000
+        && data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 850000
+        && data.createdAt is timestamp;
+    }
+
+    // Store Document Rules
+    match /stores/{storeId} {
+      allow get: if isValidId(storeId) && isOwner(storeId) && (resource == null || resource.data.ownerUid == request.auth.uid);
+      allow list: if false;
+      allow create: if isValidId(storeId)
+        && isOwner(storeId)
+        && isValidStore(incoming(), storeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(storeId)
+        && isOwner(storeId)
+        && isValidStore(incoming(), storeId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'updatedAt']);
+      allow delete: if isValidId(storeId) && isOwner(storeId) && existing().ownerUid == request.auth.uid;
+
+      // Store Settings Subcollection
+      match /settings/{settingsId} {
+        allow get: if isValidId(storeId) && isValidId(settingsId) && isOwner(storeId) && settingsId == 'default';
+        allow list: if isValidId(storeId) && isOwner(storeId);
+        allow create: if isValidId(storeId)
+          && isValidId(settingsId)
+          && settingsId == 'default'
+          && isOwner(storeId)
+          && isValidStoreSettings(incoming(), storeId)
+          && incoming().updatedAt == request.time
+          && storeExists(storeId);
+        allow update: if isValidId(storeId)
+          && isValidId(settingsId)
+          && settingsId == 'default'
+          && isOwner(storeId)
+          && isValidStoreSettings(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['language', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reminderLeadDays',
+              'expiringSoonDays',
+              'expiringDays',
+              'whatsappRefillTemplate',
+              'whatsappOrderReadyTemplate',
+              'language',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(storeId) && isValidId(settingsId) && isOwner(storeId);
+      }
+
+      // Customers Subcollection
+      match /customers/{customerId} {
+        allow get: if isValidId(storeId) && isValidId(customerId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(customerId)
+          && isOwner(storeId)
+          && isValidCustomer(incoming(), storeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && storeExists(storeId);
+        allow update: if isValidId(storeId)
+          && isValidId(customerId)
+          && isOwner(storeId)
+          && isValidCustomer(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName',
+            'phone',
+            'whatsappNumber',
+            'reminderConsent',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(storeId) && isValidId(customerId) && isOwner(storeId);
+      }
+
+      // Purchases Subcollection
+      match /purchases/{purchaseId} {
+        allow get: if isValidId(storeId) && isValidId(purchaseId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(purchaseId)
+          && isOwner(storeId)
+          && isValidPurchase(incoming(), storeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && storeExists(storeId)
+          && customerExists(storeId, incoming().customerId);
+        allow update: if isValidId(storeId)
+          && isValidId(purchaseId)
+          && isOwner(storeId)
+          && isValidPurchase(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().customerId == existing().customerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().reminderStatus != 'purchased'
+          && (
+            (
+              incoming().reminderStatus == 'reminded'
+              && existing().reminderStatus == 'due'
+              && incoming().remindedAt == request.time
+              && incoming().purchasedAt == existing().purchasedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['reminderStatus', 'remindedAt', 'updatedAt'])
+              && get(/databases/$(database)/documents/stores/$(storeId)/customers/$(incoming().customerId)).data.reminderConsent == true
+            ) ||
+            (
+              incoming().reminderStatus == 'purchased'
+              && (existing().reminderStatus == 'due' || existing().reminderStatus == 'reminded')
+              && incoming().purchasedAt == request.time
+              && incoming().remindedAt == existing().remindedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['reminderStatus', 'purchasedAt', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(storeId) && isValidId(purchaseId) && isOwner(storeId);
+      }
+
+      // Medicines Subcollection
+      match /medicines/{medicineId} {
+        allow get: if isValidId(storeId) && isValidId(medicineId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(medicineId)
+          && isOwner(storeId)
+          && isValidMedicine(incoming(), storeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && storeExists(storeId);
+        allow update: if isValidId(storeId)
+          && isValidId(medicineId)
+          && isOwner(storeId)
+          && isValidMedicine(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'barcode',
+            'minStockQty',
+            'unitPrice',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(storeId) && isValidId(medicineId) && isOwner(storeId);
+      }
+
+      // Batches Subcollection
+      match /batches/{batchId} {
+        allow get: if isValidId(storeId) && isValidId(batchId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(batchId)
+          && isOwner(storeId)
+          && isValidBatch(incoming(), storeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && storeExists(storeId)
+          && medicineExists(storeId, incoming().medicineId);
+        allow update: if isValidId(storeId)
+          && isValidId(batchId)
+          && isOwner(storeId)
+          && isValidBatch(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().medicineId == existing().medicineId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'returned'
+          && existing().status != 'discarded'
+          && (
+            (
+              incoming().status == existing().status
+              && incoming().returnReason == existing().returnReason
+              && incoming().returnedAt == existing().returnedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'batchNumber',
+                'quantity',
+                'expiryDate',
+                'updatedAt'
+              ])
+            ) ||
+            (
+              incoming().status == 'return_to_distributor'
+              && existing().status == 'active'
+              && incoming().returnedAt == null
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'returnReason',
+                'updatedAt'
+              ])
+            ) ||
+            (
+              (incoming().status == 'returned' || incoming().status == 'discarded')
+              && (existing().status == 'active' || existing().status == 'return_to_distributor')
+              && incoming().returnedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'returnReason',
+                'returnedAt',
+                'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(storeId) && isValidId(batchId) && isOwner(storeId);
+      }
+
+      // Orders Subcollection
+      match /orders/{orderId} {
+        allow get: if isValidId(storeId) && isValidId(orderId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(orderId)
+          && isOwner(storeId)
+          && isValidOrder(incoming(), storeId)
+          && incoming().status == 'new'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && storeExists(storeId)
+          && customerExists(storeId, incoming().customerId)
+          && (incoming().prescriptionFileId == null || prescriptionExists(storeId, incoming().prescriptionFileId));
+        allow update: if isValidId(storeId)
+          && isValidId(orderId)
+          && isOwner(storeId)
+          && isValidOrder(incoming(), storeId)
+          && incoming().storeId == existing().storeId
+          && incoming().customerId == existing().customerId
+          && incoming().items == existing().items
+          && incoming().notes == existing().notes
+          && incoming().prescriptionFileId == existing().prescriptionFileId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'delivered'
+          && existing().status != 'cancelled'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && (
+            (existing().status == 'new' && incoming().status in ['confirmed', 'ready', 'delivered', 'cancelled']) ||
+            (existing().status == 'confirmed' && incoming().status in ['ready', 'delivered', 'cancelled']) ||
+            (existing().status == 'ready' && incoming().status in ['delivered', 'cancelled'])
+          );
+        allow delete: if isValidId(storeId) && isValidId(orderId) && isOwner(storeId);
+      }
+
+      // Private Prescriptions Subcollection
+      match /prescriptions/{prescriptionId} {
+        allow get: if isValidId(storeId) && isValidId(prescriptionId) && isOwner(storeId);
+        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow create: if isValidId(storeId)
+          && isValidId(prescriptionId)
+          && isOwner(storeId)
+          && isValidPrescriptionFile(incoming(), storeId)
+          && incoming().createdAt == request.time
+          && storeExists(storeId);
+        allow update: if false;
+        allow delete: if isValidId(storeId) && isValidId(prescriptionId) && isOwner(storeId);
+      }
+    }
+  }
+}

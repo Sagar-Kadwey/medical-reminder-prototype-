@@ -15,7 +15,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import {
+  createCustomer,
+  deleteCustomer,
+  getCustomerDetails,
+  listCustomers,
+  updateCustomer,
+} from '../lib/firestoreStore';
 import type { Customer, Order, Purchase } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EASE_OUT_EXPO, FeedbackBanner } from './MotionPrimitives';
@@ -29,7 +35,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   openNewOnMount = false,
   onResetQuickAction,
 }) => {
-  const { t } = useAuth();
+  const { firebaseUser, t } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -60,20 +66,19 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadCustomers = useCallback(async (q = '') => {
+  const loadCustomers = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ customers: Customer[] }>(
-        `/api/customers${q ? `?search=${encodeURIComponent(q)}` : ''}`,
-      );
-      setCustomers(res.customers);
+      const list = await listCustomers(firebaseUser.uid);
+      setCustomers(list);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load customers.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser]);
 
   useEffect(() => {
     loadCustomers();
@@ -123,6 +128,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firebaseUser) return;
     setFormError(null);
 
     if (fullName.trim().length < 2) {
@@ -144,15 +150,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         notes: notes.trim(),
       };
       if (editingCustomer) {
-        await apiFetch(`/api/customers/${editingCustomer.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await updateCustomer(firebaseUser.uid, editingCustomer.id, payload);
       } else {
-        await apiFetch('/api/customers', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await createCustomer(firebaseUser.uid, payload);
       }
       setFormOpen(false);
       setSuccessMsg(
@@ -160,7 +160,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           ? `${payload.fullName} updated successfully.`
           : `${payload.fullName} added to your customer list.`,
       );
-      await loadCustomers(search);
+      await loadCustomers();
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Failed to save customer.');
     } finally {
@@ -169,14 +169,11 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   };
 
   const openDetails = async (c: Customer) => {
+    if (!firebaseUser) return;
     setDetailLoading(true);
     setDetailData({ customer: c, purchases: [], orders: [] });
     try {
-      const res = await apiFetch<{
-        customer: Customer;
-        purchases: Purchase[];
-        orders: Order[];
-      }>(`/api/customers/${c.id}`);
+      const res = await getCustomerDetails(firebaseUser.uid, c.id);
       setDetailData(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load customer history.');
@@ -187,12 +184,12 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   };
 
   const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !firebaseUser) return;
     setDeleting(true);
     try {
-      await apiFetch(`/api/customers/${deleteTarget.id}`, { method: 'DELETE' });
+      await deleteCustomer(firebaseUser.uid, deleteTarget.id);
       setDeleteTarget(null);
-      await loadCustomers(search);
+      await loadCustomers();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to delete customer.');
     } finally {

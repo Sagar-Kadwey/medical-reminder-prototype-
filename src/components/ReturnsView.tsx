@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RotateCcw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import { listReturns, updateBatchReturnStatus } from '../lib/firestoreStore';
 import type { BatchStatus, ReturnBatchItem } from '../types';
 
 export const ReturnsView: React.FC = () => {
-  const { t } = useAuth();
+  const { firebaseUser, settings, t } = useAuth();
   const [returnBatches, setReturnBatches] = useState<ReturnBatchItem[]>([]);
   const [eligibleBatches, setEligibleBatches] = useState<ReturnBatchItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -13,20 +13,18 @@ export const ReturnsView: React.FC = () => {
 
   const [reasonModal, setReasonModal] = useState<{
     batch: ReturnBatchItem;
-    targetStatus: BatchStatus;
+    targetStatus: Exclude<BatchStatus, 'active'>;
   } | null>(null);
   const [reasonText, setReasonText] = useState('');
   const [updating, setUpdating] = useState(false);
-  const [quickUpdatingId, setQuickUpdatingId] = useState<number | null>(null);
+  const [quickUpdatingId, setQuickUpdatingId] = useState<string | null>(null);
 
   const loadReturns = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{
-        returnBatches: ReturnBatchItem[];
-        eligibleBatches: ReturnBatchItem[];
-      }>('/api/returns');
+      const res = await listReturns(firebaseUser.uid, settings);
       setReturnBatches(res.returnBatches);
       setEligibleBatches(res.eligibleBatches);
     } catch (err: unknown) {
@@ -34,7 +32,7 @@ export const ReturnsView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, settings]);
 
   useEffect(() => {
     loadReturns();
@@ -51,16 +49,15 @@ export const ReturnsView: React.FC = () => {
 
   const handleStatusSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reasonModal) return;
+    if (!reasonModal || !firebaseUser) return;
     setUpdating(true);
     try {
-      await apiFetch(`/api/batches/${reasonModal.batch.id}/return-status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: reasonModal.targetStatus,
-          reason: reasonText,
-        }),
-      });
+      await updateBatchReturnStatus(
+        firebaseUser.uid,
+        reasonModal.batch.id,
+        reasonModal.targetStatus,
+        reasonText,
+      );
       setReasonModal(null);
       setReasonText('');
       await loadReturns();
@@ -71,18 +68,20 @@ export const ReturnsView: React.FC = () => {
     }
   };
 
-  const quickUpdateStatus = async (batch: ReturnBatchItem, status: BatchStatus) => {
-    if (quickUpdatingId === batch.id) return;
+  const quickUpdateStatus = async (
+    batch: ReturnBatchItem,
+    status: Exclude<BatchStatus, 'active'>,
+  ) => {
+    if (quickUpdatingId === batch.id || !firebaseUser) return;
     setQuickUpdatingId(batch.id);
     setError(null);
     try {
-      await apiFetch(`/api/batches/${batch.id}/return-status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status,
-          reason: batch.returnReason || 'Distributor return processed',
-        }),
-      });
+      await updateBatchReturnStatus(
+        firebaseUser.uid,
+        batch.id,
+        status,
+        batch.returnReason || 'Distributor return processed',
+      );
       await loadReturns();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update return status.');

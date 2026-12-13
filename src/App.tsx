@@ -6,7 +6,7 @@
 import React from 'react';
 import { AlertTriangle, LogOut, RotateCcw } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { AuthView, StoreSetupView } from './components/AuthView';
+import { AuthView, EmailVerificationView, StoreSetupView } from './components/AuthView';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -26,6 +26,10 @@ const AppRouter: React.FC = () => {
 
   if (!firebaseUser) {
     return <AuthView />;
+  }
+
+  if (!firebaseUser.emailVerified) {
+    return <EmailVerificationView />;
   }
 
   if (!store && profileError) {

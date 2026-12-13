@@ -15,7 +15,15 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import {
+  createBatch,
+  createMedicineWithBatch,
+  deleteMedicine,
+  listMedicines,
+  updateBatchDetails,
+  updateBatchReturnStatus,
+  updateMedicine,
+} from '../lib/firestoreStore';
 import { addDaysISO, todayISO } from '../utils/date';
 import type { Batch, ExpiryCategory, Medicine } from '../types';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -33,7 +41,7 @@ export const StockView: React.FC<StockViewProps> = ({
   initialFilter = 'all',
   onResetQuickAction,
 }) => {
-  const { t } = useAuth();
+  const { firebaseUser, settings, t } = useAuth();
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [search, setSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'expiring' | 'low_stock'>(initialFilter);
@@ -88,17 +96,18 @@ export const StockView: React.FC<StockViewProps> = ({
   }, [initialFilter]);
 
   const loadMedicines = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ medicines: Medicine[] }>('/api/medicines');
-      setMedicines(res.medicines);
+      const list = await listMedicines(firebaseUser.uid, settings);
+      setMedicines(list);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load medicines.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, settings]);
 
   useEffect(() => {
     loadMedicines();
@@ -139,6 +148,7 @@ export const StockView: React.FC<StockViewProps> = ({
 
   const handleSaveNewMedicineWithBatch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firebaseUser) return;
     setAddFormError(null);
 
     if (newMedName.trim().length < 2) {
@@ -152,29 +162,23 @@ export const StockView: React.FC<StockViewProps> = ({
 
     setSavingNewMed(true);
     try {
-      const createdRes = await apiFetch<{ medicine: { id: number; name: string } }>('/api/medicines', {
-        method: 'POST',
-        body: JSON.stringify({
+      const created = await createMedicineWithBatch(
+        firebaseUser.uid,
+        {
           name: newMedName.trim(),
           barcode: newBarcode.trim(),
           minStockQty: Number(newMinStockQty),
           unitPrice: Number(newUnitPrice) || 0,
-        }),
-      });
-
-      await apiFetch('/api/batches', {
-        method: 'POST',
-        body: JSON.stringify({
-          medicineId: createdRes.medicine.id,
+        },
+        {
           batchNumber: newBatchNumber.trim(),
           quantity: Number(newBatchQty),
           expiryDate: newExpiryDate,
-          status: 'active',
-        }),
-      });
+        },
+      );
 
       setAddMedModalOpen(false);
-      setSuccessMsg(`${createdRes.medicine.name} added to inventory.`);
+      setSuccessMsg(`${created.name} added to inventory.`);
       await loadMedicines();
     } catch (err: unknown) {
       setAddFormError(err instanceof Error ? err.message : 'Failed to save medicine.');
@@ -194,18 +198,15 @@ export const StockView: React.FC<StockViewProps> = ({
 
   const handleUpdateMedicine = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingMed) return;
+    if (!editingMed || !firebaseUser) return;
     setSavingMed(true);
     setError(null);
     try {
-      await apiFetch(`/api/medicines/${editingMed.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: medName,
-          barcode,
-          minStockQty: Number(minStockQty),
-          unitPrice: Number(unitPrice),
-        }),
+      await updateMedicine(firebaseUser.uid, editingMed.id, {
+        name: medName,
+        barcode,
+        minStockQty: Number(minStockQty),
+        unitPrice: Number(unitPrice),
       });
       setEditMedModalOpen(false);
       setSuccessMsg(`${medName} updated.`);
@@ -217,9 +218,9 @@ export const StockView: React.FC<StockViewProps> = ({
     }
   };
 
-  const openAddBatchModal = (medicineId: number) => {
+  const openAddBatchModal = (medicineId: string) => {
     setEditingBatch(null);
-    setBatchMedId(String(medicineId));
+    setBatchMedId(medicineId);
     setBatchNumber('');
     setBatchQty(10);
     setExpiryDate(addDaysISO(todayISO(), 180));
@@ -228,7 +229,7 @@ export const StockView: React.FC<StockViewProps> = ({
 
   const openEditBatchModal = (b: Batch) => {
     setEditingBatch(b);
-    setBatchMedId(String(b.medicineId));
+    setBatchMedId(b.medicineId);
     setBatchNumber(b.batchNumber);
     setBatchQty(b.quantity);
     setExpiryDate(b.expiryDate);
@@ -237,25 +238,22 @@ export const StockView: React.FC<StockViewProps> = ({
 
   const handleSaveBatch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firebaseUser) return;
     setSavingBatch(true);
     setError(null);
     try {
-      const payload = {
-        medicineId: Number(batchMedId),
-        batchNumber,
-        quantity: Number(batchQty),
-        expiryDate,
-        status: editingBatch?.status || 'active',
-      };
       if (editingBatch) {
-        await apiFetch(`/api/batches/${editingBatch.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
+        await updateBatchDetails(firebaseUser.uid, editingBatch.id, {
+          batchNumber,
+          quantity: Number(batchQty),
+          expiryDate,
         });
       } else {
-        await apiFetch('/api/batches', {
-          method: 'POST',
-          body: JSON.stringify(payload),
+        await createBatch(firebaseUser.uid, {
+          medicineId: batchMedId,
+          batchNumber,
+          quantity: Number(batchQty),
+          expiryDate,
         });
       }
       setBatchModalOpen(false);
@@ -269,16 +267,15 @@ export const StockView: React.FC<StockViewProps> = ({
 
   const handleMarkReturn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!returnTarget) return;
+    if (!returnTarget || !firebaseUser) return;
     setSavingReturn(true);
     try {
-      await apiFetch(`/api/batches/${returnTarget.batch.id}/return-status`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          status: 'return_to_distributor',
-          reason: returnReason || 'Marked from inventory',
-        }),
-      });
+      await updateBatchReturnStatus(
+        firebaseUser.uid,
+        returnTarget.batch.id,
+        'return_to_distributor',
+        returnReason || 'Marked from inventory',
+      );
       setReturnTarget(null);
       setReturnReason('');
       await loadMedicines();
@@ -290,10 +287,10 @@ export const StockView: React.FC<StockViewProps> = ({
   };
 
   const confirmDeleteMedicine = async () => {
-    if (!deleteMedTarget) return;
+    if (!deleteMedTarget || !firebaseUser) return;
     setDeleting(true);
     try {
-      await apiFetch(`/api/medicines/${deleteMedTarget.id}`, { method: 'DELETE' });
+      await deleteMedicine(firebaseUser.uid, deleteMedTarget.id);
       setDeleteMedTarget(null);
       await loadMedicines();
     } catch (err: unknown) {

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import Papa from 'papaparse';
 import { CheckCircle2, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { importCustomersCsv, importMedicinesCsv } from '../lib/firestoreStore';
 
 interface CsvImportModalProps {
   open: boolean;
@@ -32,6 +33,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { firebaseUser } = useAuth();
   const [rows, setRows] = useState<ParsedPreviewRow[]>([]);
   const [columnError, setColumnError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -175,22 +177,37 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
   };
 
   const handleImport = async () => {
+    if (!firebaseUser) return;
     const validPayloads = rows.filter((r) => r.valid).map((r) => r.payload);
     if (validPayloads.length === 0) return;
 
     setImporting(true);
     setColumnError(null);
     try {
-      const endpoint =
-        mode === 'customers' ? '/api/customers/import' : '/api/medicines/import';
-      const res = await apiFetch<{
-        importedCount: number;
-        duplicateCount: number;
-        failedRows: Array<{ row: number; reason: string }>;
-      }>(endpoint, {
-        method: 'POST',
-        body: JSON.stringify({ rows: validPayloads }),
-      });
+      const res =
+        mode === 'customers'
+          ? await importCustomersCsv(
+              firebaseUser.uid,
+              validPayloads as Array<{
+                fullName: string;
+                phone: string;
+                whatsappNumber?: string;
+                reminderConsent?: boolean;
+                notes?: string;
+              }>,
+            )
+          : await importMedicinesCsv(
+              firebaseUser.uid,
+              validPayloads as Array<{
+                medicineName: string;
+                barcode?: string;
+                minStockQty?: number;
+                unitPrice?: number;
+                batchNumber: string;
+                quantity: number;
+                expiryDate: string;
+              }>,
+            );
       setResult(res);
       onSuccess();
     } catch (err: unknown) {

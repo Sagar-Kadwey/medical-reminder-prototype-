@@ -12,7 +12,13 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import {
+  createPurchase,
+  deletePurchase,
+  listCustomers,
+  listPurchases,
+  updatePurchaseStatus,
+} from '../lib/firestoreStore';
 import {
   addDaysISO,
   buildWhatsAppUrl,
@@ -26,7 +32,7 @@ import { EASE_OUT_EXPO, FeedbackBanner } from './MotionPrimitives';
 type RefillTab = 'due_soon' | 'overdue' | 'reminded';
 
 export const RefillsView: React.FC = () => {
-  const { store, settings, t } = useAuth();
+  const { firebaseUser, store, settings, t } = useAuth();
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [activeTab, setActiveTab] = useState<RefillTab>('due_soon');
@@ -58,21 +64,22 @@ export const RefillsView: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const [pRes, cRes] = await Promise.all([
-        apiFetch<{ purchases: Purchase[]; leadDays: number }>('/api/purchases'),
-        apiFetch<{ customers: Customer[] }>('/api/customers'),
+      const [pRes, custList] = await Promise.all([
+        listPurchases(firebaseUser.uid, settings),
+        listCustomers(firebaseUser.uid),
       ]);
       setPurchases(pRes.purchases);
-      setCustomers(cRes.customers);
+      setCustomers(custList);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load refill reminders.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, settings]);
 
   useEffect(() => {
     loadData();
@@ -102,19 +109,17 @@ export const RefillsView: React.FC = () => {
 
   const handleRecordPurchase = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!firebaseUser) return;
     setSaving(true);
     setFormError(null);
     try {
-      await apiFetch('/api/purchases', {
-        method: 'POST',
-        body: JSON.stringify({
-          customerId: Number(customerId),
-          medicineName,
-          quantity: Number(quantity),
-          purchaseDate,
-          daysOfSupply: Number(daysOfSupply),
-          notes,
-        }),
+      await createPurchase(firebaseUser.uid, {
+        customerId,
+        medicineName,
+        quantity: Number(quantity),
+        purchaseDate,
+        daysOfSupply: Number(daysOfSupply),
+        notes,
       });
       setModalOpen(false);
       setMedicineName('');
@@ -155,7 +160,7 @@ export const RefillsView: React.FC = () => {
   };
 
   const confirmSendWhatsApp = () => {
-    if (!confirmTarget || sendingReminder) return;
+    if (!confirmTarget || sendingReminder || !firebaseUser) return;
     const purchaseId = confirmTarget.purchase.id;
     setSendingReminder(true);
     setConfirmTarget(null);
@@ -163,10 +168,7 @@ export const RefillsView: React.FC = () => {
 
     void (async () => {
       try {
-        await apiFetch(`/api/purchases/${purchaseId}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: 'reminded' }),
-        });
+        await updatePurchaseStatus(firebaseUser.uid, purchaseId, 'reminded');
         await loadData();
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to update reminder status.');
@@ -177,11 +179,9 @@ export const RefillsView: React.FC = () => {
   };
 
   const handleUpdateStatus = async (p: Purchase, status: ReminderStatus) => {
+    if (!firebaseUser) return;
     try {
-      await apiFetch(`/api/purchases/${p.id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
+      await updatePurchaseStatus(firebaseUser.uid, p.id, status);
       await loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to update status.');
@@ -189,10 +189,10 @@ export const RefillsView: React.FC = () => {
   };
 
   const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !firebaseUser) return;
     setDeleting(true);
     try {
-      await apiFetch(`/api/purchases/${deleteTarget.id}`, { method: 'DELETE' });
+      await deletePurchase(firebaseUser.uid, deleteTarget.id);
       setDeleteTarget(null);
       await loadData();
     } catch (err: unknown) {

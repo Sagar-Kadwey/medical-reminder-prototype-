@@ -14,7 +14,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import { getDashboardData, seedDemoStoreData } from '../lib/firestoreStore';
 import type { DashboardData, NavSection } from '../types';
 import {
   AnimatedNumber,
@@ -32,7 +32,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onQuickAction,
 }) => {
-  const { firebaseUser, store, t } = useAuth();
+  const { firebaseUser, store, settings, t } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,28 +40,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [seedSuccess, setSeedSuccess] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<DashboardData>('/api/dashboard');
+      const res = await getDashboardData(firebaseUser.uid, settings);
       setData(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, settings]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
 
   const handleSeedDemo = async () => {
+    if (!firebaseUser) return;
     setSeeding(true);
     setError(null);
     setSeedSuccess(null);
     try {
-      await apiFetch('/api/seed-demo', { method: 'POST' });
+      await seedDemoStoreData(firebaseUser.uid);
       setSeedSuccess(t.common.sampleLoaded);
       await loadDashboard();
     } catch (err: unknown) {

@@ -17,7 +17,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch, fetchPrivatePrescriptionUrl } from '../lib/api';
+import {
+  createOrder,
+  fetchPrivatePrescriptionUrl,
+  listCustomers,
+  listOrders,
+  updateOrderStatus,
+} from '../lib/firestoreStore';
 import { buildWhatsAppUrl, renderWhatsAppTemplate } from '../utils/date';
 import type { Customer, Order, OrderItem, OrderStatus } from '../types';
 import { EASE_OUT_EXPO, FeedbackBanner } from './MotionPrimitives';
@@ -38,7 +44,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   openNewOnMount = false,
   onResetQuickAction,
 }) => {
-  const { store, settings, t } = useAuth();
+  const { firebaseUser, store, settings, t } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -64,21 +70,22 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [loadingPrescription, setLoadingPrescription] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const [oRes, cRes] = await Promise.all([
-        apiFetch<{ orders: Order[] }>('/api/orders'),
-        apiFetch<{ customers: Customer[] }>('/api/customers'),
+      const [ordList, custList] = await Promise.all([
+        listOrders(firebaseUser.uid),
+        listCustomers(firebaseUser.uid),
       ]);
-      setOrders(oRes.orders);
-      setCustomers(cRes.customers);
+      setOrders(ordList);
+      setCustomers(custList);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load orders.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser]);
 
   useEffect(() => {
     loadData();
@@ -163,6 +170,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const handleCreateOrder = async () => {
+    if (!firebaseUser) return;
     setFormError(null);
     const validItems = items
       .map((i) => ({ medicineName: i.medicineName.trim(), quantity: Number(i.quantity) }))
@@ -180,18 +188,12 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
     setSaving(true);
     try {
-      const formData = new FormData();
-      formData.append('customerId', customerId);
-      formData.append('items', JSON.stringify(validItems));
-      formData.append('notes', notes);
-      if (prescriptionFile) {
-        formData.append('prescription', prescriptionFile);
-        formData.append('prescriptionConsent', 'true');
-      }
-
-      await apiFetch('/api/orders', {
-        method: 'POST',
-        body: formData,
+      await createOrder(firebaseUser.uid, {
+        customerId,
+        items: validItems,
+        notes,
+        prescriptionFile,
+        prescriptionConsent,
       });
 
       setModalOpen(false);
@@ -204,12 +206,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     }
   };
 
-  const handleStatusChange = async (orderId: number, status: OrderStatus) => {
+  const handleStatusChange = async (orderId: string, status: OrderStatus) => {
+    if (!firebaseUser) return;
     try {
-      await apiFetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      });
+      await updateOrderStatus(firebaseUser.uid, orderId, status);
       if (selectedOrder && selectedOrder.id === orderId) {
         setSelectedOrder({ ...selectedOrder, status });
       }
@@ -220,6 +220,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const handleOpenDetails = async (order: Order) => {
+    if (!firebaseUser) return;
     if (prescriptionUrl) {
       URL.revokeObjectURL(prescriptionUrl);
       setPrescriptionUrl(null);
@@ -228,7 +229,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     if (order.prescriptionFileId) {
       setLoadingPrescription(true);
       try {
-        const blobUrl = await fetchPrivatePrescriptionUrl(order.prescriptionFileId);
+        const blobUrl = await fetchPrivatePrescriptionUrl(firebaseUser.uid, order.prescriptionFileId);
         setPrescriptionUrl(blobUrl);
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to load private prescription.');
@@ -966,21 +967,35 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               <p className="text-xs font-semibold text-zinc-700 mb-2">{t.common.status}</p>
               <div className="flex flex-wrap gap-2">
                 {(['new', 'confirmed', 'ready', 'delivered', 'cancelled'] as OrderStatus[]).map(
-                  (st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      aria-pressed={selectedOrder.status === st}
-                      onClick={() => handleStatusChange(selectedOrder.id, st)}
-                      className={`px-3 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer ${
-                        selectedOrder.status === st
-                          ? 'bg-orange-700 border-orange-700 text-white'
-                          : 'bg-white border-zinc-300 text-zinc-800 hover:bg-zinc-50'
-                      }`}
-                    >
-                      {statusLabel(st)}
-                    </button>
-                  ),
+                  (st) => {
+                    const allowedNext: Record<OrderStatus, OrderStatus[]> = {
+                      new: ['confirmed', 'ready', 'delivered', 'cancelled'],
+                      confirmed: ['ready', 'delivered', 'cancelled'],
+                      ready: ['delivered', 'cancelled'],
+                      delivered: [],
+                      cancelled: [],
+                    };
+                    const isCurrent = selectedOrder.status === st;
+                    const canTransition = allowedNext[selectedOrder.status].includes(st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        disabled={!canTransition}
+                        aria-pressed={isCurrent}
+                        onClick={() => handleStatusChange(selectedOrder.id, st)}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-xl border ${
+                          isCurrent
+                            ? 'bg-orange-700 border-orange-700 text-white'
+                            : canTransition
+                              ? 'bg-white border-zinc-300 text-zinc-800 hover:bg-zinc-50 cursor-pointer'
+                              : 'bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed'
+                        }`}
+                      >
+                        {statusLabel(st)}
+                      </button>
+                    );
+                  },
                 )}
               </div>
             </div>

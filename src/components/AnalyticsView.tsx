@@ -12,28 +12,29 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch } from '../lib/api';
+import { getDashboardData } from '../lib/firestoreStore';
 import type { DashboardData } from '../types';
 import { AnimatedNumber, StaggerGrid, StaggerItem } from './MotionPrimitives';
 
 export const AnalyticsView: React.FC = () => {
-  const { t } = useAuth();
+  const { firebaseUser, settings, t } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadAnalytics = useCallback(async () => {
+    if (!firebaseUser) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<DashboardData>('/api/dashboard');
+      const res = await getDashboardData(firebaseUser.uid, settings);
       setData(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load analytics.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, settings]);
 
   useEffect(() => {
     loadAnalytics();

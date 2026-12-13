@@ -1,0 +1,470 @@
+{
+  "entities": {
+    "Store": {
+      "title": "Store",
+      "description": "Medical store profile owned by a verified pharmacy user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the store owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Pharmacy display name."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[+\\d\\s()-]{6,25}$",
+          "description": "Store contact phone number."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300,
+          "description": "Physical store address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when store was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when store was last updated."
+        }
+      },
+      "required": ["ownerUid", "name", "phone", "address", "createdAt", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Reminder thresholds, WhatsApp templates, and language settings for a store.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owning store document ID."
+        },
+        "reminderLeadDays": {
+          "type": "integer",
+          "description": "Days before refill date to surface due reminders (1-30)."
+        },
+        "expiringSoonDays": {
+          "type": "integer",
+          "description": "Critical expiry threshold in days (7-90)."
+        },
+        "expiringDays": {
+          "type": "integer",
+          "description": "Early expiry warning threshold in days (15-180)."
+        },
+        "whatsappRefillTemplate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "description": "WhatsApp template for refill reminders."
+        },
+        "whatsappOrderReadyTemplate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "description": "WhatsApp template for order-ready alerts."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi"],
+          "description": "Preferred UI language."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were updated."
+        }
+      },
+      "required": [
+        "storeId",
+        "reminderLeadDays",
+        "expiringSoonDays",
+        "expiringDays",
+        "whatsappRefillTemplate",
+        "whatsappOrderReadyTemplate",
+        "language",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Store customer record with phone and WhatsApp consent.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[+\\d\\s()-]{6,25}$"
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "reminderConsent": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "fullName",
+        "phone",
+        "whatsappNumber",
+        "reminderConsent",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Customer medicine purchase and computed refill schedule.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medicineName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "purchaseDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "daysOfSupply": {
+          "type": "integer"
+        },
+        "refillDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "reminderStatus": {
+          "type": "string",
+          "enum": ["due", "reminded", "purchased"]
+        },
+        "remindedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "purchasedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "customerId",
+        "medicineName",
+        "quantity",
+        "purchaseDate",
+        "daysOfSupply",
+        "refillDate",
+        "reminderStatus",
+        "remindedAt",
+        "purchasedAt",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Medicine": {
+      "title": "Medicine",
+      "description": "Medicine catalog item with low-stock threshold and unit price.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "barcode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "minStockQty": {
+          "type": "integer"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "name", "barcode", "minStockQty", "unitPrice", "createdAt", "updatedAt"]
+    },
+    "Batch": {
+      "title": "Batch",
+      "description": "Batch-level medicine stock with expiry and distributor return tracking.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medicineId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "expiryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "return_to_distributor", "returned", "discarded"]
+        },
+        "returnReason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "returnedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "medicineId",
+        "batchNumber",
+        "quantity",
+        "expiryDate",
+        "status",
+        "returnReason",
+        "returnedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer prescription order with bounded line items and progression state.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of 1-50 medicine order items."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "confirmed", "ready", "delivered", "cancelled"]
+        },
+        "prescriptionFileId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "customerId",
+        "items",
+        "notes",
+        "status",
+        "prescriptionFileId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrescriptionFile": {
+      "title": "PrescriptionFile",
+      "description": "Private compressed prescription image stored strictly under the owning store.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "dataBase64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 850000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["storeId", "fileName", "mimeType", "sizeBytes", "dataBase64", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Store profile document keyed by owner Firebase Auth UID."
+    },
+    "/stores/{storeId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Store reminder, expiry, WhatsApp template, and language settings."
+    },
+    "/stores/{storeId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer profiles belonging to a store."
+    },
+    "/stores/{storeId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Refill-tracked medicine purchases belonging to a store."
+    },
+    "/stores/{storeId}/medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/Medicine" },
+      "description": "Medicine inventory catalog belonging to a store."
+    },
+    "/stores/{storeId}/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/Batch" },
+      "description": "Medicine stock batches and expiry/return status belonging to a store."
+    },
+    "/stores/{storeId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer prescription orders belonging to a store."
+    },
+    "/stores/{storeId}/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/PrescriptionFile" },
+      "description": "Private prescription images scoped to the owning store."
+    }
+  }
+}
