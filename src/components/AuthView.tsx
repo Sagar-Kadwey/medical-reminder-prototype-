@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { LEGAL_CONFIG, LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
-import { firebaseProjectId } from '../lib/firebase';
+import { firebaseProjectId, formatFirestoreErrorMessage } from '../lib/firebase';
 import { createStoreProfile } from '../lib/firestoreStore';
 import type { Language } from '../types';
 import { CookieNoticeBanner } from './CookieNoticeBanner';
@@ -762,7 +762,7 @@ export const StoreSetupView: React.FC = () => {
       setLanguageLocal(selectedLang);
       await refreshProfile();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create store.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to create store.'));
     } finally {
       setSubmitting(false);
     }

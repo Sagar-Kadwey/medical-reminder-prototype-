@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { LegalDocKey } from '../config/legal';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   deleteEntireStore,
   exportStoreJson,
@@ -95,7 +96,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
       await refreshProfile();
       setSuccess(t.settings.saveSuccess);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save settings.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to save settings.'));
     } finally {
       setSaving(false);
     }
@@ -110,7 +111,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
       await seedDemoStoreData(firebaseUser.uid);
       setSuccess(t.common.sampleLoaded);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load sample data.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load sample data.'));
     } finally {
       setSeeding(false);
     }
@@ -131,7 +132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
       URL.revokeObjectURL(url);
       setSuccess('Store data exported as JSON.');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to export store data.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to export store data.'));
     } finally {
       setExporting(false);
     }
@@ -146,7 +147,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onOpenLegal }) => {
       setDeleteOpen(false);
       await refreshProfile();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete store data.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to delete store data.'));
     } finally {
       setDeletingStore(false);
     }

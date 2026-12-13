@@ -15,6 +15,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import { getDashboardData, seedDemoStoreData } from '../lib/firestoreStore';
 import type { DashboardData, NavSection } from '../types';
 import {
@@ -48,7 +49,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const res = await getDashboardData(firebaseUser.uid, settings);
       setData(res);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load dashboard.'));
     } finally {
       setLoading(false);
     }
@@ -68,7 +69,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setSeedSuccess(t.common.sampleLoaded);
       await loadDashboard();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load sample data.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load sample data.'));
     } finally {
       setSeeding(false);
     }

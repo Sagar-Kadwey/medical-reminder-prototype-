@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import { getDashboardData } from '../lib/firestoreStore';
 import type { DashboardData } from '../types';
 import { AnimatedNumber, StaggerGrid, StaggerItem } from './MotionPrimitives';
@@ -31,7 +32,7 @@ export const AnalyticsView: React.FC = () => {
       const res = await getDashboardData(firebaseUser.uid, settings);
       setData(res);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load analytics.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load analytics.'));
     } finally {
       setLoading(false);
     }

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   createPurchase,
   deletePurchase,
@@ -76,7 +77,7 @@ export const RefillsView: React.FC = () => {
       setPurchases(pRes.purchases);
       setCustomers(custList);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load refill reminders.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load refill reminders.'));
     } finally {
       setLoading(false);
     }
@@ -129,7 +130,7 @@ export const RefillsView: React.FC = () => {
       setNotes('');
       await loadData();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to save purchase.');
+      setFormError(formatFirestoreErrorMessage(err, 'Failed to save purchase.'));
     } finally {
       setSaving(false);
     }
@@ -172,7 +173,7 @@ export const RefillsView: React.FC = () => {
         await updatePurchaseStatus(firebaseUser.uid, purchaseId, 'reminded');
         await loadData();
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to update reminder status.');
+        setError(formatFirestoreErrorMessage(err, 'Failed to update reminder status.'));
       } finally {
         setSendingReminder(false);
       }
@@ -185,7 +186,7 @@ export const RefillsView: React.FC = () => {
       await updatePurchaseStatus(firebaseUser.uid, p.id, status);
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update status.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to update status.'));
     }
   };
 
@@ -197,7 +198,7 @@ export const RefillsView: React.FC = () => {
       setDeleteTarget(null);
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete record.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to delete record.'));
     } finally {
       setDeleting(false);
     }

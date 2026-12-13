@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   createCustomer,
   deleteCustomer,
@@ -75,7 +76,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       const list = await listCustomers(firebaseUser.uid);
       setCustomers(list);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load customers.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load customers.'));
     } finally {
       setLoading(false);
     }
@@ -163,7 +164,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       );
       await loadCustomers();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to save customer.');
+      setFormError(formatFirestoreErrorMessage(err, 'Failed to save customer.'));
     } finally {
       setSaving(false);
     }
@@ -177,7 +178,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       const res = await getCustomerDetails(firebaseUser.uid, c.id);
       setDetailData(res);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load customer history.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load customer history.'));
       setDetailData(null);
     } finally {
       setDetailLoading(false);
@@ -192,7 +193,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       setDeleteTarget(null);
       await loadCustomers();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete customer.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to delete customer.'));
     } finally {
       setDeleting(false);
     }

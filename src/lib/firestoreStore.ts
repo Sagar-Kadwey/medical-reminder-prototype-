@@ -9,6 +9,7 @@ import {
   limit,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -294,11 +295,27 @@ export async function updateStoreAndSettings(
 
 export async function updateLanguageSetting(uid: string, language: Language): Promise<void> {
   const path = `stores/${uid}/settings/default`;
+  const lang: Language = language === 'hi' ? 'hi' : 'en';
   try {
-    await updateDoc(settingsDocRef(uid), {
-      language: language === 'hi' ? 'hi' : 'en',
-      updatedAt: serverTimestamp(),
-    });
+    const ref = settingsDocRef(uid);
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        language: lang,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        storeId: uid,
+        reminderLeadDays: 5,
+        expiringSoonDays: 30,
+        expiringDays: 60,
+        whatsappRefillTemplate: DEFAULT_REFILL_TEMPLATE,
+        whatsappOrderReadyTemplate: DEFAULT_ORDER_READY_TEMPLATE,
+        language: lang,
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }

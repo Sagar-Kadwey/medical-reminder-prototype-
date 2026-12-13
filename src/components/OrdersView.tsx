@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   createOrder,
   fetchPrivatePrescriptionUrl,
@@ -82,7 +83,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       setOrders(ordList);
       setCustomers(custList);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load orders.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load orders.'));
     } finally {
       setLoading(false);
     }
@@ -201,7 +202,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       setSuccessMsg('Order created successfully.');
       await loadData();
     } catch (err: unknown) {
-      setFormError(err instanceof Error ? err.message : 'Failed to create order.');
+      setFormError(formatFirestoreErrorMessage(err, 'Failed to create order.'));
     } finally {
       setSaving(false);
     }
@@ -216,7 +217,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       }
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update order status.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to update order status.'));
     }
   };
 
@@ -233,7 +234,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         const blobUrl = await fetchPrivatePrescriptionUrl(firebaseUser.uid, order.prescriptionFileId);
         setPrescriptionUrl(blobUrl);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load private prescription.');
+        setError(formatFirestoreErrorMessage(err, 'Failed to load private prescription.'));
       } finally {
         setLoadingPrescription(false);
       }

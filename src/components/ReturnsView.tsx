@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RotateCcw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import { listReturns, updateBatchReturnStatus } from '../lib/firestoreStore';
 import type { BatchStatus, ReturnBatchItem } from '../types';
 
@@ -29,7 +30,7 @@ export const ReturnsView: React.FC = () => {
       setReturnBatches(res.returnBatches);
       setEligibleBatches(res.eligibleBatches);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load returns.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load returns.'));
     } finally {
       setLoading(false);
     }
@@ -63,7 +64,7 @@ export const ReturnsView: React.FC = () => {
       setReasonText('');
       await loadReturns();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update batch status.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to update batch status.'));
     } finally {
       setUpdating(false);
     }
@@ -85,7 +86,7 @@ export const ReturnsView: React.FC = () => {
       );
       await loadReturns();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update return status.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to update return status.'));
     } finally {
       setQuickUpdatingId(null);
     }

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   createBatch,
   createMedicineWithBatch,
@@ -104,7 +105,7 @@ export const StockView: React.FC<StockViewProps> = ({
       const list = await listMedicines(firebaseUser.uid, settings);
       setMedicines(list);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load medicines.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to load medicines.'));
     } finally {
       setLoading(false);
     }
@@ -182,7 +183,7 @@ export const StockView: React.FC<StockViewProps> = ({
       setSuccessMsg(`${created.name} added to inventory.`);
       await loadMedicines();
     } catch (err: unknown) {
-      setAddFormError(err instanceof Error ? err.message : 'Failed to save medicine.');
+      setAddFormError(formatFirestoreErrorMessage(err, 'Failed to save medicine.'));
     } finally {
       setSavingNewMed(false);
     }
@@ -213,7 +214,7 @@ export const StockView: React.FC<StockViewProps> = ({
       setSuccessMsg(`${medName} updated.`);
       await loadMedicines();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update medicine.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to update medicine.'));
     } finally {
       setSavingMed(false);
     }
@@ -260,7 +261,7 @@ export const StockView: React.FC<StockViewProps> = ({
       setBatchModalOpen(false);
       await loadMedicines();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save batch.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to save batch.'));
     } finally {
       setSavingBatch(false);
     }
@@ -281,7 +282,7 @@ export const StockView: React.FC<StockViewProps> = ({
       setReturnReason('');
       await loadMedicines();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to mark batch for return.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to mark batch for return.'));
     } finally {
       setSavingReturn(false);
     }
@@ -295,7 +296,7 @@ export const StockView: React.FC<StockViewProps> = ({
       setDeleteMedTarget(null);
       await loadMedicines();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete medicine.');
+      setError(formatFirestoreErrorMessage(err, 'Failed to delete medicine.'));
     } finally {
       setDeleting(false);
     }
@@ -621,13 +622,15 @@ export const StockView: React.FC<StockViewProps> = ({
                             </td>
                             <td className="px-4 py-2.5 text-right">
                               <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditBatchModal(b)}
-                                  className="px-2 py-1 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100 rounded-md cursor-pointer"
-                                >
-                                  {t.common.edit}
-                                </button>
+                                {b.status !== 'returned' && b.status !== 'discarded' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditBatchModal(b)}
+                                    className="px-2 py-1 text-zinc-700 hover:text-zinc-900 hover:bg-zinc-100 rounded-md cursor-pointer"
+                                  >
+                                    {t.common.edit}
+                                  </button>
+                                )}
                                 {b.status === 'active' && (
                                   <button
                                     type="button"

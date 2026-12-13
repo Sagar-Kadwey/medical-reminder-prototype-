@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import Papa from 'papaparse';
 import { CheckCircle2, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import { importCustomersCsv, importMedicinesCsv } from '../lib/firestoreStore';
 
 interface CsvImportModalProps {
@@ -212,7 +213,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       setResult(res);
       onSuccess();
     } catch (err: unknown) {
-      setColumnError(err instanceof Error ? err.message : 'Import failed.');
+      setColumnError(formatFirestoreErrorMessage(err, 'Import failed.'));
     } finally {
       setImporting(false);
     }

@@ -10,7 +10,12 @@ import {
   signInWithPopup,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
-import { auth, firebaseProjectId, googleAuthProvider } from '../lib/firebase';
+import {
+  auth,
+  firebaseProjectId,
+  formatFirestoreErrorMessage,
+  googleAuthProvider,
+} from '../lib/firebase';
 import { getStoreContext } from '../lib/firestoreStore';
 import { getTranslations, TranslationDict } from '../i18n/translations';
 import type { AuthUser, Language, StoreProfile, StoreSettings } from '../types';
@@ -64,16 +69,7 @@ function toAuthUser(fbUser: User): AuthUser {
 }
 
 function formatReadableProfileError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : 'Failed to load store profile from database.';
-  try {
-    const parsed = JSON.parse(raw) as { error?: string };
-    if (parsed?.error) {
-      return parsed.error;
-    }
-  } catch {
-    // plain message
-  }
-  return raw;
+  return formatFirestoreErrorMessage(err, 'Failed to load store profile from database.');
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -222,6 +218,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return 'Password is too weak. Please choose a stronger password (at least 8 characters with letters and numbers).';
       case 'auth/too-many-requests':
         return 'Too many attempts. Please wait a few minutes and try again.';
+      case 'auth/account-exists-with-different-credential':
+        return 'An account already exists with this email using another sign-in method. Try signing in with Email & Password or Google.';
       case 'auth/operation-not-allowed':
         return 'Google sign-in is not enabled on this Firebase project.';
       default:

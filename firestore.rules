@@ -352,7 +352,7 @@ service cloud.firestore {
       // Customers Subcollection
       match /customers/{customerId} {
         allow get: if isValidId(storeId) && isValidId(customerId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(customerId)
           && isOwner(storeId)
@@ -381,7 +381,7 @@ service cloud.firestore {
       // Purchases Subcollection
       match /purchases/{purchaseId} {
         allow get: if isValidId(storeId) && isValidId(purchaseId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(purchaseId)
           && isOwner(storeId)
@@ -422,7 +422,7 @@ service cloud.firestore {
       // Medicines Subcollection
       match /medicines/{medicineId} {
         allow get: if isValidId(storeId) && isValidId(medicineId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(medicineId)
           && isOwner(storeId)
@@ -450,7 +450,7 @@ service cloud.firestore {
       // Batches Subcollection
       match /batches/{batchId} {
         allow get: if isValidId(storeId) && isValidId(batchId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(batchId)
           && isOwner(storeId)
@@ -509,7 +509,7 @@ service cloud.firestore {
       // Orders Subcollection
       match /orders/{orderId} {
         allow get: if isValidId(storeId) && isValidId(orderId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(orderId)
           && isOwner(storeId)
@@ -545,7 +545,7 @@ service cloud.firestore {
       // Private Prescriptions Subcollection
       match /prescriptions/{prescriptionId} {
         allow get: if isValidId(storeId) && isValidId(prescriptionId) && isOwner(storeId);
-        allow list: if isValidId(storeId) && isOwner(storeId) && resource.data.storeId == storeId;
+        allow list: if isValidId(storeId) && isOwner(storeId);
         allow create: if isValidId(storeId)
           && isValidId(prescriptionId)
           && isOwner(storeId)
