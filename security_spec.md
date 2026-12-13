@@ -30,3 +30,5 @@
 10. **Order Terminal State Bypass**: Update `/stores/userA/orders/ord1` from `status: 'delivered'` back to `'new'`.
 11. **Order Items Array Poisoning**: Create `/stores/userA/orders/ord1` with `items: [{ medicineName: 123, quantity: -5 }]` or `items: []` or `items.length > 50`.
 12. **Blanket List Query Cross-Tenant**: User `userB` executes `list` on `/stores/userA/customers` or `/stores/userA/prescriptions`.
+
+<!-- Medical Reminder — Firebase Edition (v2.0.0) -->

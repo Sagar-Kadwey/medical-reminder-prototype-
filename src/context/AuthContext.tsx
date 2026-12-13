@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   User,

@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 export const LEGAL_CONFIG = {
   productName: 'Medical Reminder',
   operatorName: 'Medical Reminder Operations (Update Registered Legal Entity Name)',

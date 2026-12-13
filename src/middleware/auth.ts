@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { Request, Response, NextFunction } from 'express';
 import { eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';

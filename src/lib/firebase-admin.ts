@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from '../../firebase-applet-config.json';

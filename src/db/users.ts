@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { db } from './index.ts';
 import { users } from './schema.ts';
 

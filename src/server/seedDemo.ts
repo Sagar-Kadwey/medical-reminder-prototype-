@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { db } from '../db/index.ts';
 import { batches, customers, medicines, orders, purchases } from '../db/schema.ts';
 import { addDaysISO, todayISO } from '../utils/date.ts';

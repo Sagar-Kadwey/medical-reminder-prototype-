@@ -1,3 +1,4 @@
+-- Medical Reminder — Firebase Edition (v2.0.0)
 -- Medical Reminder: Supabase PostgreSQL Schema & Row Level Security Migration
 -- Run this SQL in Supabase SQL Editor if deploying independently with Supabase Auth & Storage.
 

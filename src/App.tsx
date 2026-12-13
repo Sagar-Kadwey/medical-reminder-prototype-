@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0

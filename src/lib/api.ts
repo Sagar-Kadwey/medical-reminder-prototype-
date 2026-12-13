@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { auth } from './firebase';
 
 // In-memory session token fallback (never persisted to localStorage/sessionStorage).

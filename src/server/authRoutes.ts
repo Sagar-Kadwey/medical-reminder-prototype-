@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import crypto from 'crypto';
 import { Router } from 'express';
 import { eq } from 'drizzle-orm';

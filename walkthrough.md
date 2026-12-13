@@ -69,3 +69,5 @@ Verified both target `medicineId` and `batch.id` belong to `req.storeId` before 
 
 #### Conclusion
 **Fix Verified** — Stores remain strictly isolated across every query and mutation, and only authentic, consent-confirmed prescription images can be stored or viewed by their owning store.
+
+<!-- Medical Reminder — Firebase Edition (v2.0.0) -->

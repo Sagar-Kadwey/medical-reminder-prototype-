@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 

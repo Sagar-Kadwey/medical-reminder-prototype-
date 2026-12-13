@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, RotateCcw, Trash2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';

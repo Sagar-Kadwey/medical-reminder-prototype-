@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 

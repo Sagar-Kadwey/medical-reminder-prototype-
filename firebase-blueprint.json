@@ -2,7 +2,7 @@
   "entities": {
     "Store": {
       "title": "Store",
-      "description": "Medical store profile owned by a verified pharmacy user.",
+      "description": "Medical store profile owned by a verified Firebase Auth pharmacy user.",
       "type": "object",
       "properties": {
         "ownerUid": {
@@ -42,7 +42,14 @@
           "description": "Server timestamp when store was last updated."
         }
       },
-      "required": ["ownerUid", "name", "phone", "address", "createdAt", "updatedAt"]
+      "required": [
+        "ownerUid",
+        "name",
+        "phone",
+        "address",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "StoreSettings": {
       "title": "StoreSettings",
@@ -82,7 +89,10 @@
         },
         "language": {
           "type": "string",
-          "enum": ["en", "hi"],
+          "enum": [
+            "en",
+            "hi"
+          ],
           "description": "Preferred UI language."
         },
         "updatedAt": {
@@ -199,7 +209,11 @@
         },
         "reminderStatus": {
           "type": "string",
-          "enum": ["due", "reminded", "purchased"]
+          "enum": [
+            "due",
+            "reminded",
+            "purchased"
+          ]
         },
         "remindedAt": {
           "type": "string",
@@ -275,7 +289,15 @@
           "format": "date-time"
         }
       },
-      "required": ["storeId", "name", "barcode", "minStockQty", "unitPrice", "createdAt", "updatedAt"]
+      "required": [
+        "storeId",
+        "name",
+        "barcode",
+        "minStockQty",
+        "unitPrice",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Batch": {
       "title": "Batch",
@@ -310,7 +332,12 @@
         },
         "status": {
           "type": "string",
-          "enum": ["active", "return_to_distributor", "returned", "discarded"]
+          "enum": [
+            "active",
+            "return_to_distributor",
+            "returned",
+            "discarded"
+          ]
         },
         "returnReason": {
           "type": "string",
@@ -371,7 +398,13 @@
         },
         "status": {
           "type": "string",
-          "enum": ["new", "confirmed", "ready", "delivered", "cancelled"]
+          "enum": [
+            "new",
+            "confirmed",
+            "ready",
+            "delivered",
+            "cancelled"
+          ]
         },
         "prescriptionFileId": {
           "type": "string",
@@ -415,7 +448,11 @@
         },
         "mimeType": {
           "type": "string",
-          "enum": ["image/jpeg", "image/png", "image/webp"]
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ]
         },
         "sizeBytes": {
           "type": "integer"
@@ -430,40 +467,63 @@
           "format": "date-time"
         }
       },
-      "required": ["storeId", "fileName", "mimeType", "sizeBytes", "dataBase64", "createdAt"]
+      "required": [
+        "storeId",
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "dataBase64",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "/stores/{storeId}": {
-      "schema": { "$ref": "#/entities/Store" },
+      "schema": {
+        "$ref": "#/entities/Store"
+      },
       "description": "Store profile document keyed by owner Firebase Auth UID."
     },
     "/stores/{storeId}/settings/{settingsId}": {
-      "schema": { "$ref": "#/entities/StoreSettings" },
+      "schema": {
+        "$ref": "#/entities/StoreSettings"
+      },
       "description": "Store reminder, expiry, WhatsApp template, and language settings."
     },
     "/stores/{storeId}/customers/{customerId}": {
-      "schema": { "$ref": "#/entities/Customer" },
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
       "description": "Customer profiles belonging to a store."
     },
     "/stores/{storeId}/purchases/{purchaseId}": {
-      "schema": { "$ref": "#/entities/Purchase" },
+      "schema": {
+        "$ref": "#/entities/Purchase"
+      },
       "description": "Refill-tracked medicine purchases belonging to a store."
     },
     "/stores/{storeId}/medicines/{medicineId}": {
-      "schema": { "$ref": "#/entities/Medicine" },
+      "schema": {
+        "$ref": "#/entities/Medicine"
+      },
       "description": "Medicine inventory catalog belonging to a store."
     },
     "/stores/{storeId}/batches/{batchId}": {
-      "schema": { "$ref": "#/entities/Batch" },
+      "schema": {
+        "$ref": "#/entities/Batch"
+      },
       "description": "Medicine stock batches and expiry/return status belonging to a store."
     },
     "/stores/{storeId}/orders/{orderId}": {
-      "schema": { "$ref": "#/entities/Order" },
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
       "description": "Customer prescription orders belonging to a store."
     },
     "/stores/{storeId}/prescriptions/{prescriptionId}": {
-      "schema": { "$ref": "#/entities/PrescriptionFile" },
+      "schema": {
+        "$ref": "#/entities/PrescriptionFile"
+      },
       "description": "Private prescription images scoped to the owning store."
     }
   }

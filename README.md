@@ -112,3 +112,5 @@ If you wish to run the schema on an independent Supabase project:
 - **Email/Password Sign-In**: Google Sign-In works immediately out of the box. To enable Email/Password registration and Forgot Password flows, enable the **Email/Password** sign-in provider inside your Firebase Console under **Authentication -> Sign-in method**.
 - **WhatsApp Delivery**: Uses official `wa.me` click-to-chat links so the pharmacy owner reviews and clicks **Send** in WhatsApp (no paid WhatsApp Business API webhook is required).
 - **Barcode Lookup**: Camera scanning reads the barcode string directly into the medicine search or barcode field; it does not connect to an external paid drug database.
+
+<!-- Medical Reminder — Firebase Edition (v2.0.0) -->

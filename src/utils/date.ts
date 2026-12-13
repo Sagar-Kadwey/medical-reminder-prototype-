@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 export function todayISO(): string {
   const now = new Date();
   const y = now.getFullYear();

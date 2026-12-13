@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   Auth,

@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { FileSpreadsheet, Package, Upload, Users } from 'lucide-react';

@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { defineConfig } from 'drizzle-kit';
 import * as dotenv from 'dotenv';
 

@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 /**
  * Security test specification for Medical Reminder Firestore Rules.
  * Verifies the "Dirty Dozen" adversarial payloads are rejected with PERMISSION_DENIED.

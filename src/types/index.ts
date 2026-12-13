@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 export type Language = 'en' | 'hi';
 
 export type NavSection =

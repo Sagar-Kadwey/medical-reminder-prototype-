@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import fs from 'fs';
 import path from 'path';
 import { drizzle } from 'drizzle-orm/node-postgres';

@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Keyboard, X } from 'lucide-react';
 import { BrowserMultiFormatReader } from '@zxing/browser';

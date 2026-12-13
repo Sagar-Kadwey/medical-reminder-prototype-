@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 const HTML_TAGS_RE = /<[^>]*>/g;
 const UNSAFE_SCHEME_RE = /\b(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/gi;

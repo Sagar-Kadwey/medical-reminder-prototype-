@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import { NextFunction, Request, Response } from 'express';
 
 const BLOCKED_PATH_PREFIXES = [

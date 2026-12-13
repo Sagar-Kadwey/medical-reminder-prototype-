@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useEffect, useState } from 'react';
 import Papa from 'papaparse';
 import { CheckCircle2, Download, FileSpreadsheet, Upload, X } from 'lucide-react';

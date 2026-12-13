@@ -1,3 +1,4 @@
+// Medical Reminder — Firebase Edition (v2.0.0)
 import React, { useEffect, useState } from 'react';
 import { Cookie, X } from 'lucide-react';
 import type { LegalDocKey } from '../config/legal';
